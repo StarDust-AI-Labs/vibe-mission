@@ -3,6 +3,20 @@
 本项目的版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)：`MAJOR.MINOR.PATCH`。
 正式版本以 annotated tag `vX.Y.Z` 标记，发布说明取本文件对应条目。
 
+## v0.4.0 — 2026-11-29
+
+### 新增
+- **看门狗值守机制固化**（#44/PR #12）：零依赖巡检脚本 scripts/watchdog.mjs——会话停摆检测（turn.failed+阈值、crash 状态机、时钟回拨/乱序防护）+ PR/CI 状态检查，MD/JSON 报告与 0/1/2 退出码；飞书直调告警通道 notifyWatchdog，防重状态持久化+原子 claim（watchdog-state.mjs），故障指纹防漏报；owner skill §9 值守会话模板（三不铁律）。
+- **入口与执行分离 PR-A**（#47/PR #14）：入口 3 秒预算闸门、账本层排队可见（queue-view 只读）、回程绑定（entry_session_tasks）、心跳判据（20 分钟报进度/60 秒判失联）、入口回合度量埋点（entry_turns）。忙时输入三档按 Harvis 裁定单列设计文档 docs/entry-busy-modes-design.md，待宿主能力就绪。
+- **入口路由 L0**（#38）：对话场景五类路由+三层漏斗，规则表+语料 30 条进 channels/ingress/。
+
+### 修复
+- **派工配置卡链路**（#45/PR #13）：todo→waiting_decision 非法转换改为先 running 占槽；decision_answer 签名对齐速查表；去掉重复置 running，取消走 abort。
+
+### 文档
+- 响应性预算、实现差距清单、设计哲学、入口与执行分离设计等 5 篇；decisions 新增 D21/D22。
+- 看板站点迁移 vibemission-board-jthf；任务卡加复制编号；看板按需刷新。
+
 ## v0.3.1 — 2026-11-27
 
 ### 新增
