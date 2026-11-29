@@ -1,10 +1,11 @@
-// TaskPier core — MCP tool facade (the 6 tools finalized in docs/architecture.md §4.1).
+// TaskPier core — MCP tool facade (task lifecycle and entry message tools).
 // Pure functions over the Store: parse args, enforce FSM, write facts, return
 // structured results. No transport concepts here.
 
 import { TaskPierError, Codes } from './errors.mjs';
 import { assertTransition, assertGuards, isAlertStatus, STATUSES, TERMINAL_STATUSES } from './state-machine.mjs';
 import { parseTaskRef } from './format.mjs';
+import { buildEntryHandler } from './entry.mjs';
 
 /** Title = 一句话名字 (one readable sentence). Hard cap keeps cards/refs scannable. */
 const TITLE_MAX = 80;
@@ -64,7 +65,7 @@ function requireStringArray(args, field, { maxItems = 50 } = {}) {
 }
 
 /**
- * Build the 6 tools: JSON-Schema defs + handlers bound to a store.
+ * Build the tools: JSON-Schema defs + handlers bound to a store.
  * @param {import('./store.mjs').Store} store
  */
 export function buildTools(store) {
@@ -76,6 +77,7 @@ export function buildTools(store) {
   }
 
   const handlers = {
+    entry_message: buildEntryHandler(store),
     /**
      * @param {{title?: string, keywords?: string[], status?: string, host?: string,
      *          project?: string, workspace?: string, parent_id?: string|number, actor?: string}} args
@@ -329,6 +331,31 @@ export function buildTools(store) {
         },
         required: ['id', 'answer'],
         additionalProperties: false,
+      },
+    },
+
+    {
+      name: 'entry_message',
+      description: 'Route and track entry messages. Use a trusted stable scope (host, conversation or thread, user). Receive persists message IDs, claim returns the target session, and finish records confirmed delivery. Report returns counts and latency for this scope.',
+      inputSchema: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['operation', 'scope'],
+        properties: {
+          operation: { enum: ['preview', 'receive', 'bind', 'resolve', 'ack', 'pending', 'claim', 'finish', 'reconcile', 'rebind', 'drop', 'report'] },
+          scope: str,
+          message_id: str,
+          text: str,
+          task_id: { type: ['string', 'number'] },
+          quoted_task_id: { type: ['string', 'number'] },
+          received_at: { type: 'integer', description: 'Trusted ingress timestamp in Unix milliseconds, when available.' },
+          ack_at: { type: 'integer', description: 'Confirmed first visible reply timestamp in Unix milliseconds.' },
+          delivered_at: { type: 'integer', description: 'Confirmed host acceptance timestamp in Unix milliseconds.' },
+          claim_token: str,
+          outcome: { enum: ['sent', 'retry', 'uncertain'] },
+          evidence: str,
+          since: { type: 'integer', description: 'Start of report window, Unix milliseconds. Defaults to seven days ago.' },
+        },
       },
     },
   ];

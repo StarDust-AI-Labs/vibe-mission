@@ -17,6 +17,8 @@ const files = [
   ['core/src/queue.mjs', 'core/queue.mjs'],
   ['core/src/heartbeat.mjs', 'core/heartbeat.mjs'],
   ['core/src/metrics.mjs', 'core/metrics.mjs'],
+  ['core/src/entry.mjs', 'core/entry.mjs'],
+  ['core/src/entry-rules.mjs', 'core/entry-rules.mjs'],
   ['core/src/state-machine.mjs', 'core/state-machine.mjs'],
   ['core/src/store.mjs', 'core/store.mjs'],
   ['core/src/tools.mjs', 'core/tools.mjs'],

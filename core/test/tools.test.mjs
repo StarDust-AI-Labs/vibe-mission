@@ -22,10 +22,10 @@ afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-test('six tools registered with schemas', () => {
+test('task and entry tools registered with schemas', () => {
   const names = tools.toolDefs.map((d) => d.name);
   assert.deepEqual(names, [
-    'task_create', 'task_update', 'task_query', 'task_list', 'board_summary', 'decision_answer',
+    'task_create', 'task_update', 'task_query', 'task_list', 'board_summary', 'decision_answer', 'entry_message',
   ]);
   for (const d of tools.toolDefs) {
     assert.equal(d.inputSchema.type, 'object');

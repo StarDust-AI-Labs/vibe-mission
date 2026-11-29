@@ -105,7 +105,7 @@ test('MCP handshake → tools/list → tools/call end to end', async () => {
   const list = await rpc('tools/list', {});
   const names = list.result.tools.map((t) => t.name);
   assert.deepEqual(names, [
-    'task_create', 'task_update', 'task_query', 'task_list', 'board_summary', 'decision_answer',
+    'task_create', 'task_update', 'task_query', 'task_list', 'board_summary', 'decision_answer', 'entry_message',
   ]);
 
   // 4. tools/call task_create
@@ -126,8 +126,25 @@ test('MCP handshake → tools/list → tools/call end to end', async () => {
   assert.equal(bad.result.isError, true);
   assert.equal(bad.result.structuredContent.error, 'illegal_transition');
 
-  // 6. valid transitions → review → done
-  await rpc('tools/call', { name: 'task_update', arguments: { id: task.id, status: 'running' } });
+  // 6. A follow-up uses the original session through the packaged MCP entry point.
+  await rpc('tools/call', {
+    name: 'task_update',
+    arguments: { id: task.id, status: 'running', session_id: 'test-session' },
+  });
+  const scope = 'test:chat:sender';
+  const message_id = 'test-message';
+  const entry = (operation, fields = {}) => rpc('tools/call', {
+    name: 'entry_message', arguments: { operation, scope, message_id, ...fields },
+  });
+  await entry('receive', { text: `#${task.id} 只改手机端` });
+  const pending = (await entry('pending')).result.structuredContent;
+  assert.equal(pending.messages.length, 1);
+  const claim = (await entry('claim')).result.structuredContent;
+  assert.equal(claim.message.target_session_id, 'test-session');
+  await entry('finish', { claim_token: claim.claim_token, outcome: 'sent' });
+  assert.equal((await entry('report')).result.structuredContent.sent, 1);
+
+  // 7. valid transitions → review → done
   await rpc('tools/call', { name: 'task_update', arguments: { id: task.id, status: 'review' } });
   const finished = await rpc('tools/call', {
     name: 'task_update', arguments: { id: task.id, status: 'done', actor: 'user' },

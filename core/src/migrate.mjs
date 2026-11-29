@@ -47,6 +47,35 @@ export const MIGRATIONS = [
       `);
     },
   },
+  {
+    version: 2,
+    name: 'durable-entry-messages',
+    up(db) {
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS entry_messages (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          scope TEXT NOT NULL,
+          message_id TEXT NOT NULL,
+          text TEXT NOT NULL,
+          received_at INTEGER NOT NULL,
+          ack_at INTEGER,
+          status TEXT NOT NULL CHECK (status IN ('pass','clarify','unavailable','pending','sending','uncertain','sent','abandoned')),
+          reason TEXT NOT NULL,
+          target_task_id INTEGER REFERENCES tasks(id),
+          target_session_id TEXT,
+          candidates TEXT NOT NULL DEFAULT '[]',
+          claim_token TEXT,
+          claimed_at INTEGER,
+          delivered_at INTEGER,
+          evidence TEXT,
+          duplicates INTEGER NOT NULL DEFAULT 0,
+          UNIQUE (scope, message_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_entry_messages_scope_time ON entry_messages(scope, received_at);
+        CREATE INDEX IF NOT EXISTS idx_entry_messages_target_status ON entry_messages(target_task_id, status, id);
+      `);
+    },
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS.reduce((m, x) => Math.max(m, x.version), 0);

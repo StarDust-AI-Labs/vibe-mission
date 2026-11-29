@@ -30,5 +30,8 @@ jobs:
           node --test "scripts/test/*.test.mjs"
           node --test adapters/workbuddy/taskpier/test/reconcile.test.mjs
 
+      - name: Evaluate entry continuity
+        run: npm run eval:continuity
+
       - name: Validate plugin manifests
         run: node scripts/validate-plugin.mjs
