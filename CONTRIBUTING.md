@@ -40,6 +40,22 @@ node scripts/validate-plugin.mjs                # 插件清单校验
 - 改了 `core/src/**` 后必须跑 `node scripts/sync-core.mjs`，把共享实现同步到 zcode 适配器副本；
 - 改了 owner skill 后跑 `node scripts/install-skill.mjs` 安装到运行时，并重启宿主让 skill 生效。
 
+## 账本备份（硬规则）
+
+任务库是 WAL 模式。**禁止用 `cp` 复制 `.sqlite` 主文件**——未 checkpoint 的数据还在 `-wal` 里，`cp` 出来的是一份旧快照，看起来像备份、实际回滚会丢数据（2026-11-28 实测：`cp` 得 33 条，实际 46 条，且缺 `schema_meta`）。
+
+统一用 `VACUUM INTO` 生成一致快照，并当场校验：
+
+```js
+const db = new DatabaseSync('tasks.sqlite');
+db.exec(`VACUUM INTO 'tasks.snapshot-<ts>.sqlite'`);
+// 校验：只读打开快照，行数与主库一致、schema_meta 版本正确
+```
+
+- 备份、迁移前快照、给评审的证据副本，一律走这条；
+- 复制完必须**验证可读且行数一致**，否则等于没有备份；
+- 已知损坏的备份不要与好快照混放，改名加 `.broken`。
+
 ## 发布流程（版本化）
 
 版本号遵循 SemVer，正式版本用 annotated tag `vX.Y.Z` 标记。
