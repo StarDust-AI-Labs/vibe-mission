@@ -280,7 +280,7 @@ export function openStore(dbPath, options = {}) {
   try {
     mkdirSync(dirname(dbPath), { recursive: true });
     const db = new DatabaseSync(dbPath);
-    db.exec('PRAGMA foreign_keys = ON;');
+    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 1500;');
     if (runMigrations) {
       db.exec('PRAGMA journal_mode = WAL;');
       db.exec(DDL);
