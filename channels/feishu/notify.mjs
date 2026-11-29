@@ -18,6 +18,7 @@ import { homedir } from 'node:os';
 import { pathToFileURL } from 'node:url';
 import { resolveDbPath } from '../../core/src/dbpath.mjs';
 import { openStore } from '../../core/src/store.mjs';
+import { loadWatchdogState, mutateWatchdogState } from './watchdog-state.mjs';
 
 const ALERT_STATUSES = ['waiting_decision', 'blocked', 'review'];
 
@@ -93,11 +94,23 @@ function sendViaLarkCli(message, userId, dryRun) {
 
 // ---- Watchdog 告警（值守会话用，scripts/watchdog.mjs 的发现 → 直调通道） ------
 // watchdog 发现不是任务：无法走 alert_sent 事件幂等（events.task_id NOT NULL，
-// 见 docs/implementation-gaps.md G5），改用 suppressKeys（type:object）由值守
-// 会话跨轮去重；schema 迁移落地后可再换事件幂等。只推 immediate 级发现。
+// 见 docs/implementation-gaps.md G5）。幂等状态持久化在 suppress-state.json
+// （channels/feishu/watchdog-state.mjs：原子写 + 锁内原子 claim）：
+//  - claim-then-send：先原子 claim 再发送——值守会话重启不重发、并发调用不双发；
+//  - 只有确认发送成功才返回可提交 keys；发送失败释放 claim 保留待重试（P2-1）；
+//  - 告警键带故障实例指纹（P2-2）：type:object@fingerprint，同对象新故障是新键
+//    不会被旧键吞；发现消失或指纹变化 → 旧 incident 自动移入 resolved（恢复即关闭）。
+// 只推 immediate 级发现。findings 必须传整份报告的 findings（不要筛选——
+// 漏掉的发现会被持久层当作"已恢复"误关闭）。
 
 export function watchdogKey(f) {
   return `${f.type}:${f.object}`;
+}
+
+/** 告警键 = type:object@fingerprint（无指纹时退回 type:object，向后兼容）。 */
+export function suppressionKey(f) {
+  const base = watchdogKey(f);
+  return f.fingerprint ? `${base}@${f.fingerprint}` : base;
 }
 
 export function renderWatchdogMessage(findings, { generatedAt } = {}) {
@@ -111,22 +124,101 @@ export function renderWatchdogMessage(findings, { generatedAt } = {}) {
 
 /**
  * 值守会话每轮调用：把"需要 owner 处理"的发现推给 owner。
- * @param {Array} findings scripts/watchdog.mjs 报告里的 findings 数组
- * @param {string[]} [suppressKeys] 本轮之前已推过的 watchdogKey（跨轮幂等）
+ * @param {Array} findings scripts/watchdog.mjs 报告里的 findings 数组（整份，不要筛选）
+ * @param {string} [statePath] 幂等状态文件路径（建议 offices/<product>/reports/watchdog/
+ *   suppress-state.json）；传入即启用持久化幂等（重启不重发、并发不双发）
+ * @param {string[]} [suppressKeys] 额外的内存抑制清单（watchdogKey/suppressionKey，
+ *   与持久层叠加生效；不传 statePath 时它是唯一的幂等手段，无并发保障）
  * @param {Function} [send] 发送实现（默认 sendViaLarkCli，测试注入）
  */
-export function notifyWatchdog({ findings = [], userId, dryRun = false, suppressKeys = [], send = sendViaLarkCli, generatedAt } = {}) {
+export function notifyWatchdog({ findings = [], userId, dryRun = false, suppressKeys = [], statePath, send = sendViaLarkCli, generatedAt, now = new Date() } = {}) {
   const immediate = findings.filter((f) => f.severity === 'immediate');
-  const pending = immediate.filter((f) => !suppressKeys.includes(watchdogKey(f)));
+  const result = { sent: false, dryRun, message: null, keys: [] };
+
+  if (statePath) {
+    // P1-5：加载幂等状态（缺失/损坏 → 空状态：宁可重发，不可吞报）
+    const loaded = loadWatchdogState(statePath);
+    if (loaded.corrupted) result.corrupted = true;
+    // P2-2：恢复关闭——当前发现里已消失、或指纹已变（同对象新故障）的旧 incident
+    // 移入 resolved。恢复后再停摆/新故障是新键，不会被旧键吞。
+    mutateWatchdogState(statePath, (s) => {
+      const bases = new Set(findings.map((f) => `${f.type}:${f.object}`));
+      const currentKeys = new Set(immediate.map(suppressionKey));
+      for (const [key, meta] of Object.entries(s.active)) {
+        if (!bases.has(meta.base ?? key.split('@')[0]) || !currentKeys.has(key)) {
+          s.resolved[key] = { ...meta, resolvedAt: now.toISOString() };
+          delete s.active[key];
+        }
+      }
+    }, { now });
+  }
+
+  const inMemory = new Set(suppressKeys);
+  let activeKeys = null;
+  if (statePath) activeKeys = loadWatchdogState(statePath).state.active; // 关闭后的最新状态
+  const pending = immediate.filter((f) => {
+    const key = suppressionKey(f);
+    if (inMemory.has(key)) return false;
+    if (activeKeys && activeKeys[key]) return false;
+    return true;
+  });
+
   if (pending.length === 0) {
-    return { sent: false, message: null, keys: [], reason: immediate.length ? 'suppressed' : 'none-immediate' };
+    result.reason = immediate.length ? 'suppressed' : 'none-immediate';
+    return result;
   }
   if (!userId) {
-    return { sent: false, message: null, keys: pending.map(watchdogKey), reason: 'recipient-missing' };
+    // P2-1：缺收件人 = 未发送 → 不返回可提交 keys（保留待重试）
+    result.reason = 'recipient-missing';
+    return result;
   }
+
+  // P2-1：dry-run 没有真实送达 → 不 claim、不返回可提交 keys
+  if (dryRun) {
+    result.message = renderWatchdogMessage(pending, { generatedAt });
+    result.reason = 'dry-run';
+    return result;
+  }
+
+  // P1-5：claim-then-send——先原子 claim 再发送，并发两个调用只有一个拿到
+  // 发送权（不双发）；发送失败释放本次 claim，保留待重试（下一轮重发）。
+  let claimed = null;
+  if (statePath) {
+    claimed = mutateWatchdogState(statePath, (s) => {
+      const got = [];
+      for (const f of pending) {
+        const key = suppressionKey(f);
+        if (!s.active[key]) {
+          s.active[key] = { base: `${f.type}:${f.object}`, firstSeen: now.toISOString(), lastSentAt: now.toISOString() };
+          got.push(key);
+        }
+      }
+      return got;
+    }, { now });
+    if (claimed.length === 0) {
+      result.reason = 'suppressed'; // 并发对手已 claim（正在发送）
+      return result;
+    }
+  }
+
   const message = renderWatchdogMessage(pending, { generatedAt });
+  result.message = message;
   const r = send(message, userId, dryRun);
-  return { sent: r.ok && !dryRun, dryRun, message, keys: pending.map(watchdogKey), result: r };
+  result.result = r;
+  if (!(r && r.ok)) {
+    if (statePath && claimed.length > 0) {
+      // P2-1：发送失败 → 释放本次 claim，保留待重试（下一轮重发，不吞报）
+      mutateWatchdogState(statePath, (s) => {
+        for (const key of claimed) delete s.active[key];
+      }, { now });
+    }
+    result.reason = 'send-failed';
+    return result;
+  }
+
+  result.sent = true;
+  result.keys = statePath ? claimed : pending.map(suppressionKey);
+  return result;
 }
 
 export function main(argv = process.argv.slice(2)) {

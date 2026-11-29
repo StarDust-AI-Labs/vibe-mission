@@ -71,4 +71,16 @@
 
 ## 未发布
 
+### 修复（watchdog 交叉评审返修，PR #12）
+
+- **P1-1 crash/stale 检测**：停摆判定从"末条 turn.failed"升级为"已开始未结束"状态机——`turn.started` / `tool.*.started` / `model.*.started` 之后无结束事件且超阈值 → `session_stall`（疑似进程崩溃）；`turn.completed` 与普通活动事件不构成停摆（正常长任务静默不误报）。
+- **P1-2 证据源不可用升级 immediate**：`log_missing`（日志缺失=停摆检查盲区）不再只记日报，与发现同级告警；`monitor_unavailable`（gh 缺失/超时/未登录/坏输出）同理生成 immediate 发现 + 非零退出码，指纹取当天日期（同日不重发、跨天重提醒）。
+- **P1-3 branches 语义**：省略 `branches` = 检查该仓库全部开放 PR（gh 调用不带 `--head`）；显式空数组/错误类型 = 配置错误（exit 2），不再静默归一空数组。
+- **P1-5 告警幂等持久化**：新增 `channels/feishu/watchdog-state.mjs`——状态 JSON + 同目录临时文件 rename 原子写 + O_EXCL 锁文件互斥（残留锁可抢）；`notifyWatchdog` 增 `statePath` 持久化模式，claim-then-send：重启不重发、并发不双发；状态缺失/损坏 → 重置重发（宁可重发不可吞报）。
+- **P1-6 值守权限收敛**：报告建议动作一律"通知 owner 处理"；SKILL §9.2 模板改为权限允许列表（只读检查/追加报告/调用通知），禁止 task_update / decision_answer / SendToSession 等一切任务写与决策动作。
+- **P2-1 抑制键只在发送成功后返回**：发送失败/dry-run/缺收件人 → `keys: []` 保留待重试，不会抑制一条从未送达的告警。
+- **P2-2 告警键故障指纹**：键 = `type:object@fingerprint`（session_stall=事件时间戳；PR 类=head SHA+失败 check 集）；恢复后旧 incident 自动关闭（移入 resolved），同对象新故障不被旧键吞。
+- **P2-3 日志乱序**：按时间戳取最大者作"最新事件"（不盲取文件末行）；同会话时间倒序 → `data_source_anomaly`（daily）。
+- **P2-4 无效/未来时间戳**：`evidence_invalid` / `clock_skew`（未来超 5 分钟容差）作为监控异常上报，不静默跳过、不据此判停摆。
+
 后续特性与优化按 PR 合入 main，发布时在本文件新增条目并打 tag。

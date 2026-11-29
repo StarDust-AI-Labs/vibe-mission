@@ -234,12 +234,18 @@ description: 本机 agent 任务台账的接口人行为规范。当用户下达
 不自行推断"可能挂了"，也不重复跑检查以外的动作。
 报告唯一出口：stdout 报告原样追加到 offices/<product>/reports/watchdog/YYYY-MM-DD.md
 （每轮一段，行首加时间戳；无发现也写「本轮无发现」——留痕即报告）。
-需要 owner 处理的发现（severity=immediate：session_stall / pr_changes_requested /
-ci_failed）→ 调 channels/feishu/notify.mjs 的 notifyWatchdog 推送；
-同一发现（type:object）上轮已推且无变化 → 本轮放进 suppressKeys，不重复打扰；
-daily 级（log_missing / session_unseen）只写报告，不推送。
-三不铁律：不代答（不等用户拍板替任务表态）、不派工（不 task_create / 不 CreateSession）、
-不改码（不动任何仓库文件）。
+需要 owner 处理的发现（报告里 severity=immediate 的条目）→ 调 notifyWatchdog 推送：
+findings 传整份报告的 findings（不要筛选——漏掉的发现会被持久层当作"已恢复"误关闭），
+statePath 用 offices/<product>/reports/watchdog/suppress-state.json：幂等状态持久化在
+该文件——发送成功才提交，重启不重发、并发不双发；同对象新故障带新指纹即新键，
+不会被旧键吞。不要自己维护内存 suppress 清单；非 immediate 级只写报告，不推送。
+【权限允许列表】你只被允许三类动作，其余一律禁止：
+1. 只读检查：读宿主日志、跑 gh 查询、跑 scripts/watchdog.mjs；
+2. 追加报告：向 offices/<product>/reports/watchdog/ 追加本轮报告；
+3. 调用通知：notifyWatchdog 推 owner。
+禁止清单：task_update / decision_answer / task_create / CreateSession / SendToSession
+（不催办、不向任何任务会话或被盯对象发指令）等一切任务写与决策工具；
+不改任何仓库文件、不写他人办公室目录。发现需要跟进时，唯一动作是「通知 owner 处理」。
 生命周期：被盯任务全部闭环（done/failed/cancelled）即向 owner 报告并解散，不等指令。
 ```
 
@@ -247,8 +253,9 @@ daily 级（log_missing / session_unseen）只写报告，不推送。
 
 - 目录：`offices/<product>/reports/watchdog/`（该产品办公室私有，写自己那份，见 §12）；
 - 文件：`YYYY-MM-DD.md`，按轮追加，每轮以 `## HH:MM` 分隔；
+- 幂等状态：`suppress-state.json`（同目录，notifyWatchdog 的 statePath 指向它）；
 - 空发现照写「本轮无发现」——正常静默也要留痕，这是"状态说实话"的凭证；
-- 分级：`immediate`（停摆/返修要求/CI 挂，notifyWatchdog 推 owner）与 `daily`（日志缺失/会话盲区，只进报告，汇总日报 v0.5 再合并）。
+- 分级：`immediate`（停摆/疑似崩溃/返修要求/CI 挂/监控不可用/日志缺失，notifyWatchdog 推 owner）与 `daily`（会话盲区/日志乱序/无效时间戳/时钟偏移，只进报告，汇总日报 v0.5 再合并）。
 
 ## 10. 调用示例
 

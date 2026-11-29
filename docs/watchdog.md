@@ -40,10 +40,17 @@ VibeMission 已经把"盯任务"从人转移给 owner；但 owner 自己也是�
 
 | 级别 | 触发（`type`） | 动作 |
 |---|---|---|
-| **立即**（immediate） | `session_stall`（停摆）/ `pr_changes_requested`（返修要求）/ `ci_failed`（CI 挂） | 值守会话每轮调 `notifyWatchdog` 推飞书；同一发现跨轮用 `suppressKeys` 去重 |
-| **汇总**（daily） | `log_missing`（日志缺失=检查不可用）/ `session_unseen`（会话盲区） | 只写报告；v0.5 汇总日报合并输出 |
+| **立即**（immediate） | `session_stall`（停摆/疑似崩溃）/ `pr_changes_requested`（返修要求）/ `ci_failed`（CI 挂）/ `monitor_unavailable`（gh 不可用=PR/CI 盲区）/ `log_missing`（日志缺失=停摆检查盲区） | 值守会话每轮调 `notifyWatchdog` 推飞书；幂等状态持久化在 `suppress-state.json`（发送成功才提交，键带故障指纹） |
+| **汇总**（daily） | `session_unseen`（会话盲区）/ `data_source_anomaly`（日志时间戳乱序）/ `evidence_invalid`（无效时间戳）/ `clock_skew`（未来时间戳） | 只写报告；v0.5 汇总日报合并输出 |
 
-**停摆判据**：该 sessionId 在**今日**日志（回退**昨日**，与原型一致）最后一条事件为 `turn.failed`，且距今 > `stallThresholdMinutes`（默认 10）。判据是纯函数可测，阈值不硬编码。
+**监控自身失效不算静默**：`monitor_unavailable` / `log_missing` 与发现同级告警——证据源不可用等于停摆检测盲区，不允许静默降级为日报；两者指纹取当天日期，同一天内不重复打扰，跨天重新提醒。
+
+**停摆判据**（"已开始未结束"状态机 + 时间阈值）：该 sessionId 在**今日**日志（回退**昨日**，与原型一致）的最新事件（按时间戳取最大者，不盲取文件末行）满足其一且距今 > `stallThresholdMinutes`（默认 10）：
+
+1. `turn.failed`（已失败，原型判据）；
+2. `turn.started` / `tool.*.started` / `model.*.started`（**已开始未结束**——宿主在这些事件后崩溃/被终止不会留下 `turn.failed`）。
+
+`turn.completed` 与普通活动事件不构成停摆——正常长任务的静默不误报。时间戳无法解析 → `evidence_invalid`；来自未来（超 5 分钟容差）→ `clock_skew`；同会话时间倒序 → `data_source_anomaly`；三者均不据此判停摆，但都会作为 daily 发现留痕。
 
 ## 5. 使用
 
@@ -58,23 +65,28 @@ node scripts/watchdog.mjs --config <config.json> --format md   # 或 json
   "logsDir": "C:/Users/24424/.zcode/cli/log",
   "stallThresholdMinutes": 10,
   "repos": [{ "owner": "StarDust-AI-Labs", "name": "vibe-mission", "branches": ["feat/x"] }],
-  "ghPath": "C:/Users/24424/tools/gh/bin/gh.exe"   // 可选；gh 不存在/未登录 → 跳过并注明，不算发现
+  "ghPath": "C:/Users/24424/tools/gh/bin/gh.exe"   // 可选；gh 不可用 → monitor_unavailable 发现（不静默）
 }
 ```
 
+- `repos[].branches` 可省略 = 检查该仓库**全部开放 PR**（gh 调用不带 `--head`）；存在时必须是非空字符串数组——空数组/错误类型是配置错误（exit 2），不允许"看起来在监控、实际零查询"的静默无操作。
 - 退出码：**0** 无发现（空报告）；**1** 有发现；**2** 配置错误（坏 JSON/缺字段/坏格式）。报告只在 stdout，不落盘——落盘是值守会话的职责（报告唯一出口=报告文件，见 skill §9）。
-- 每条发现四要素：类型 / 对象 / 证据 / 建议动作。
+- 每条发现四要素：类型 / 对象 / 证据 / 建议动作；建议动作一律是"通知 owner 处理：…"（值守的权限边界只有上报，见 §9）。
 
 ## 6. 值守会话（怎么跑起来）
 
 值守会话是 owner 派出的独立执行会话，按 owner skill **§9「值守会话（Watchdog）模板」**拉起：标准 prompt 骨架、停摆判据以脚本为准、**报告唯一出口**为 `offices/<product>/reports/watchdog/YYYY-MM-DD.md`（按轮追加，空发现也写"本轮无发现"）、**三不铁律**（不代答 / 不派工 / 不改码）、**生命周期 = 被盯任务全部闭环即解散**。
 
-推送通道：值守会话对 immediate 级发现调 `channels/feishu/notify.mjs` 的 `notifyWatchdog({ findings, userId, suppressKeys })`，复用 `sendViaLarkCli`（含 dry-run）与既有推送路径，不另起炉灶。
+推送通道：值守会话对 immediate 级发现调 `channels/feishu/notify.mjs` 的 `notifyWatchdog({ findings, userId, statePath })`，复用 `sendViaLarkCli`（含 dry-run）与既有推送路径，不另起炉灶。`findings` 必须传整份报告的 findings（不要筛选——持久层以"发现消失"判定恢复，漏传会把未列入的发现误关闭）。
 
 ## 7. 幂等取舍与 G9/G5 的关系
 
 - **G9（告警双通道/无告警定时器）→ 部分补齐**：watchdog 提供了"定时巡检 + 停摆检测 + 报告出口"这半边；Stop 钩子兜底（owner 空闲/任务会话自结束时直调）仍未接，见 implementation-gaps.md G9。
-- **幂等不用 `alert_sent` 事件**：watchdog 发现不是任务，`events.task_id NOT NULL REFERENCES tasks(id)`（G5）使非任务事件写不进账本。v1 采用 `suppressKeys`（`type:object`）由值守会话跨轮去重——语义与 10 分钟窗口一致（同一发现不重复打扰），代价是值守会话要自己维护已推清单；G5/G6 schema 迁移落地后可改为落库幂等。
+- **幂等不用 `alert_sent` 事件**：watchdog 发现不是任务，`events.task_id NOT NULL REFERENCES tasks(id)`（G5）使非任务事件写不进账本。v1.1 幂等状态持久化在 `suppress-state.json`（`channels/feishu/watchdog-state.mjs`）：
+  - **原子写 + 锁内原子 claim**：同目录临时文件 + rename 落盘；独占锁文件（O_EXCL）互斥——值守会话重启不重发，并发调用不双发；
+  - **claim-then-send**：先原子 claim 再发送；**只有确认发送成功才提交**——发送失败释放 claim 保留待重试，dry-run/缺收件人不返回可提交 keys；
+  - **故障指纹**：告警键 = `type:object@fingerprint`（`session_stall` 指纹=失败事件时间戳；PR 类指纹=PR head SHA+失败 check 集）——同对象的新故障（新提交再挂、恢复后再停摆）是新键，不会被旧键吞；发现消失或指纹变化时旧 incident 自动移入 `resolved`（恢复即关闭）；
+  - 状态文件缺失/损坏 → 重置空状态（宁可重发，不可吞报）。
 
 ## 8. 未来（不在本 PR）
 
