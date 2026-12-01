@@ -3,6 +3,22 @@
 本项目的版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)：`MAJOR.MINOR.PATCH`。
 正式版本以 annotated tag `vX.Y.Z` 标记，发布说明取本文件对应条目。
 
+## v0.6.0 — 2026-12-01
+
+### 新增
+
+- **参谋对齐模式与能力边界闸门**（#50 / PR #18）：废除入口会话「3 秒 / 最多 1 次工具调用」硬限制与立项「最多问一次」约束；`core/src/budget.mjs` 升级为能力边界闸门（仅对白名单外动作、`mutatesWorkspace`、`heavy` 强制派工，保留 `softLatencyWarnMs` 8s 观测告警）；`core/src/state-machine.mjs` 新增 `aligning` 态（`inbox → aligning → todo`，支持 `todo ↔ aligning`）；Owner `SKILL.md` 重定位为「工程参谋与任务负责人」，`docs/mission-lifecycle.md` 同步更新阶段 2 为「对齐与立项」。
+- **MCP 工具行为标注补全**（PR #19）：为 `core/src/tools.mjs` 全部 7 个 MCP 工具显式补全 4 项布尔型 `annotations`（`readOnlyHint` / `destructiveHint` / `idempotentHint` / `openWorldHint`），消除客户端多余确认弹窗并满足主流 MCP 目录准入规范；复核确认 `task_update` 与 `decision_answer` 均为 `destructiveHint: false`（本地追加式账本保留完整历史）。
+
+### 变更
+
+- **看板站点迁移**（`e30e261`）：`.zcode-site.json` 迁移至 `vibemission-board-4981`。
+- 同步 ZCode 插件内置 `core/` 产物（`budget.mjs`、`state-machine.mjs`、`tools.mjs`、`mcp-server.mjs`）。
+
+### 验证
+
+- 全仓单元测试 **131/131 全绿**（Node v24.23.0：`core` 68、`board` 15、`channels` 34、`scripts/project-index` 7、`workbuddy` 7）+ `scripts/validate-plugin.mjs` 校验通过（`vibemission@0.6.0`）。
+
 ## v0.5.0 — 2026-11-29
 
 ### 新增
