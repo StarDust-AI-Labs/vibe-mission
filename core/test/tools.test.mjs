@@ -253,3 +253,20 @@ test('empty update rejected', () => {
     (e) => e.code === 'invalid_input',
   );
 });
+
+test('all 7 MCP tools declare explicit boolean behavioral annotations', () => {
+  const hintKeys = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
+  const readOnlyTools = new Set(['task_query', 'task_list', 'board_summary']);
+
+  assert.equal(tools.toolDefs.length, 7);
+  for (const d of tools.toolDefs) {
+    assert.ok(d.annotations && typeof d.annotations === 'object', `${d.name} missing annotations`);
+    for (const key of hintKeys) {
+      assert.equal(typeof d.annotations[key], 'boolean', `${d.name}.annotations.${key} must be boolean`);
+    }
+    assert.equal(d.annotations.openWorldHint, false, `${d.name} is local-only`);
+    assert.equal(d.annotations.destructiveHint, false, `${d.name} does not delete data`);
+    assert.equal(d.annotations.readOnlyHint, readOnlyTools.has(d.name), `${d.name} readOnlyHint mismatch`);
+    assert.equal(d.annotations.idempotentHint, readOnlyTools.has(d.name), `${d.name} idempotentHint mismatch`);
+  }
+});
