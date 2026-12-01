@@ -248,6 +248,12 @@ export function buildTools(store) {
     {
       name: 'task_create',
       description: 'Register a task. title is a one-line readable name (动词+对象+结果, ≤80 chars); the id/number is auto-assigned. Lands in `todo` by default (or `inbox` when unclassified).',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: 'object',
         properties: {
@@ -267,6 +273,14 @@ export function buildTools(store) {
     {
       name: 'task_update',
       description: 'Update fields and/or perform a validated status transition. Writes events; returns transition info (alert flag for waiting_decision/blocked/review).',
+      // Local append-only ledger: transitioning to `cancelled` retains full task/event history
+      // and never deletes records or mutates external resources, so destructiveHint is false.
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: 'object',
         properties: {
@@ -292,6 +306,12 @@ export function buildTools(store) {
     {
       name: 'task_query',
       description: 'Single task with its recent event history.',
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: 'object',
         properties: { id: { type: ['string', 'number'], description: 'task ref: tp-N / #N / N' }, events_limit: { type: 'number', default: 10 } },
@@ -302,6 +322,12 @@ export function buildTools(store) {
     {
       name: 'task_list',
       description: 'List tasks ordered by last update.',
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: 'object',
         properties: {
@@ -316,11 +342,25 @@ export function buildTools(store) {
     {
       name: 'board_summary',
       description: 'Dashboard: status histogram + highlighted running/waiting_decision/blocked/review tasks.',
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      },
       inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     },
     {
       name: 'decision_answer',
       description: 'Answer a pending decision: action=continue resumes the task (running), action=abort cancels it.',
+      // Local append-only ledger: action=abort transitions to `cancelled` while keeping full
+      // audit history intact and touching no external systems, so destructiveHint is false.
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: 'object',
         properties: {
@@ -337,6 +377,12 @@ export function buildTools(store) {
     {
       name: 'entry_message',
       description: 'Route and track entry messages. Use a trusted stable scope (host, conversation or thread, user). Receive persists message IDs, claim returns the target session, and finish records confirmed delivery. Report returns counts and latency for this scope.',
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: false,
+      },
       inputSchema: {
         type: 'object',
         additionalProperties: false,
