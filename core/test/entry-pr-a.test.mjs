@@ -299,41 +299,63 @@ test('度量：recordTurn 由时间戳推延迟，汇总出 P50/P95 与达标率
   const rows = store.listEntryTurns();
   assert.equal(rows.length, 4);
 
-  const m = summarizeTurns(rows);
+  const m = summarizeTurns(rows, { budgetMs: ENTRY_BUDGET.softLatencyWarnMs });
   assert.equal(m.count, 4);
   assert.equal(m.measured, 3, '没有首条回复的回合不计入延迟样本');
   assert.equal(m.p50, 2000);
   assert.equal(m.p95, 5000);
   assert.equal(m.dispatched, 1);
-  assert.equal(m.withinBudget, 2 / 3, '1000/2000 达标，5000 超预算');
+  assert.equal(m.withinBudget, 1, '1000/2000/5000 均在 8 秒软参考线内');
 });
 
 test('度量：预算与闸门同源（避免两处阈值漂移）', () => {
-  assert.equal(ENTRY_BUDGET.maxDurationMs, 3000);
-  const m = summarizeTurns([{ latency_ms: 2999, outcome: 'reply' }], { budgetMs: ENTRY_BUDGET.maxDurationMs });
-  assert.equal(m.withinBudget, 1);
+  // 对齐模式：入口不再有 3 秒硬拦截（maxDurationMs 置 null 仅为兼容旧读取方），
+  // 观测达标率统一以 softLatencyWarnMs 软参考线为基准。
+  assert.equal(ENTRY_BUDGET.maxDurationMs, null);
+  assert.equal(ENTRY_BUDGET.softLatencyWarnMs, 8000);
+  const m = summarizeTurns(
+    [{ latency_ms: 2999, outcome: 'reply' }, { latency_ms: 9000, outcome: 'reply' }],
+    { budgetMs: ENTRY_BUDGET.softLatencyWarnMs },
+  );
+  assert.equal(m.withinBudget, 0.5, '2999 在软参考线内，9000 超线');
 });
 
-// ── ① 派工闸门 ──────────────────────────────────────────────────────────────
+// ── ① 派工闸门（对齐模式：按能力边界判定，不再按 3 秒 / 1 次工具调用硬拦） ────
 
-test('闸门：3 秒内且 1 次工具调用以内 → 允许入口内完成', () => {
-  const r = checkEntryBudget({ action: 'short-reply', estimatedMs: 800, toolCalls: 1 });
+test('闸门：参谋对齐动作在能力边界内 → 允许入口内完成', () => {
+  const r = checkEntryBudget({ action: 'align-intent', estimatedMs: 800, toolCalls: 5 });
   assert.equal(r.allowed, true);
   assert.equal(r.action, 'local');
+  assert.deepEqual(r.violations, []);
 });
 
-test('闸门：超 3 秒 → 强制派工', () => {
-  const r = checkEntryBudget({ action: 'dispatch', estimatedMs: 3001, toolCalls: 1 });
-  assert.equal(r.allowed, false);
-  assert.match(r.reason, /3001ms > 3000ms/);
+test('闸门：超软参考线（8 秒）只警告不拦截——对齐对话不被强行切走', () => {
+  const r = checkEntryBudget({ action: 'align-intent', estimatedMs: 8001, toolCalls: 3 });
+  assert.equal(r.allowed, true, '耗时只产生 warnings，不再强制派工');
+  assert.deepEqual(r.violations, []);
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /8001ms/);
+  assert.match(r.warnings[0], /8000ms/);
 });
 
-test('闸门：超 1 次工具调用 → 强制派工', () => {
-  assert.equal(mustDispatch({ action: 'register-task', estimatedMs: 500, toolCalls: 2 }), true);
+test('闸门：工具调用次数不再是派工判据（废除 1 次上限）', () => {
+  assert.equal(mustDispatch({ action: 'register-task', estimatedMs: 500, toolCalls: 2 }), false);
+  assert.equal(
+    mustDispatch({ action: 'read-context', estimatedMs: 9000, toolCalls: 10 }),
+    false,
+    '超软参考线仅告警，不派工',
+  );
 });
 
 test('闸门：白名单外动作一律派工（禁止「先试试看」）', () => {
   const r = checkEntryBudget({ action: 'run-build', estimatedMs: 100, toolCalls: 0 });
   assert.equal(r.allowed, false);
-  assert.match(r.reason, /不在入口白名单内/);
+  assert.match(r.reason, /不在入口能力白名单内/);
+});
+
+test('闸门：改工作区 / 重执行作业 → 强制派工（真正的能力边界）', () => {
+  assert.equal(mustDispatch({ action: 'short-reply', mutatesWorkspace: true }), true);
+  const r = checkEntryBudget({ action: 'short-reply', heavy: true });
+  assert.equal(r.allowed, false);
+  assert.match(r.reason, /重执行/);
 });

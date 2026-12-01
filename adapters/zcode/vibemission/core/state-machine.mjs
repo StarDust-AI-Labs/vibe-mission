@@ -5,9 +5,10 @@
 
 import { TaskPierError, Codes } from './errors.mjs';
 
-/** All task statuses, see docs/status-model.md */
+/** All task statuses, see docs/status-model.md & docs/mission-lifecycle.md */
 export const STATUSES = /** @type {const} */ ([
   'inbox',
+  'aligning',
   'todo',
   'running',
   'waiting_decision',
@@ -22,8 +23,9 @@ export const TERMINAL_STATUSES = new Set(['done', 'failed', 'cancelled']);
 
 /** from → allowed next statuses */
 const TRANSITIONS = {
-  inbox: ['todo', 'cancelled'],
-  todo: ['running', 'cancelled'],
+  inbox: ['aligning', 'todo', 'cancelled'],
+  aligning: ['todo', 'cancelled'],
+  todo: ['aligning', 'running', 'cancelled'],
   running: ['waiting_decision', 'blocked', 'review', 'failed', 'cancelled'],
   waiting_decision: ['running', 'cancelled'],
   blocked: ['running', 'failed', 'cancelled'],
