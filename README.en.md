@@ -5,7 +5,7 @@
 English · [简体中文](README.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.7.0-blue.svg)](https://github.com/StarDust-AI-Labs/vibe-mission/releases/tag/v0.7.0)
+[![Release](https://img.shields.io/badge/release-v0.7.1-blue.svg)](https://github.com/StarDust-AI-Labs/vibe-mission/releases/tag/v0.7.1)
 [![Node](https://img.shields.io/badge/node-%E2%89%A523.4-brightgreen.svg)](package.json)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](package.json)
 
@@ -65,7 +65,7 @@ Before:                          After:
 
 ---
 
-## 3. Supported Agent Products (`v0.7.0`)
+## 3. Supported Agent Products (`v0.7.1`)
 
 Built on **Ports & Adapters**: native integrations deliver flagship desktop UX, a single zero-dependency universal **ACP** adapter covers CLI/protocol-native coding agents with zero boilerplate, and bare MCP serves as a zero-cost fallback.
 
@@ -195,7 +195,7 @@ node board/server.mjs              # http://127.0.0.1:3210
 
 | Doc | Summary |
 |---|---|
-| [CHANGELOG.md](CHANGELOG.md) | Release history (latest: `v0.7.0`) |
+| [CHANGELOG.md](CHANGELOG.md) | Release history (latest: `v0.7.1`) |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Branching, verification checklist, WAL backup rule, SemVer release flow |
 | [Mission lifecycle & task card](docs/mission-lifecycle.md) | Three-layer model, advisor alignment, six-stage gates, acceptance rules, reporting |
 | [Adapter contract](docs/adapters.md) · [adapter-acp](docs/adapter-acp.md) | Tier 0/1/2 capability ladder, Ports & Adapters, universal ACP design |
