@@ -13,6 +13,8 @@ import { openStore } from '../../../../core/src/store.mjs';
 import {
   reconcile, translateStatus, readTaskFiles, evidenceVersion,
 } from '../reconcile/observer.mjs';
+import { expandHome } from '../reconcile/observer.mjs';
+import { isSupportedNodeVersion, resolveNodeBinary } from '../install.mjs';
 
 let dir;
 let store;
@@ -130,4 +132,24 @@ test('evidenceVersion fingerprints both sources', () => {
   mkdirSync(join(tasksDir, 'a'));
   const v1 = evidenceVersion(dbPath, tasksDir);
   assert.match(v1, /^na:1$/);
+});
+
+test('expandHome resolves leading ~ for portable workbuddy.json paths', () => {
+  assert.equal(expandHome('~/.workbuddy/workbuddy.db', '/home/alice'), '/home/alice/.workbuddy/workbuddy.db');
+  assert.equal(expandHome('~', '/home/alice'), '/home/alice');
+  assert.equal(expandHome('/abs/path.db', '/home/alice'), '/abs/path.db');
+});
+
+test('install.mjs enforces Node >= 23.4.0 for node:sqlite compatibility', () => {
+  assert.equal(isSupportedNodeVersion('v22.22.2'), false);
+  assert.equal(isSupportedNodeVersion('v23.3.0'), false);
+  assert.equal(isSupportedNodeVersion('v23.4.0'), true);
+  assert.equal(isSupportedNodeVersion('v24.23.0'), true);
+
+  const ok = resolveNodeBinary({ envNode: undefined, execPath: '/usr/local/bin/node', currentVersion: 'v24.23.0', probe: () => null });
+  assert.equal(ok.ok, true);
+  assert.equal(ok.bin, '/usr/local/bin/node');
+
+  const bad = resolveNodeBinary({ envNode: undefined, execPath: '/old/node22', currentVersion: 'v22.22.2', probe: () => 'v22.22.2' });
+  assert.equal(bad.ok, false);
 });
