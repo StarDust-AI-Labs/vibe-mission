@@ -3,6 +3,19 @@
 本项目的版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)：`MAJOR.MINOR.PATCH`。
 正式版本以 annotated tag `vX.Y.Z` 标记，发布说明取本文件对应条目。
 
+## v0.8.0 — 2026-12-04
+
+### 新增
+
+- **看板轻量实时会话抽屉（Live Session Drawer）**（PR #26）：基于现有零依赖 `board/` 增量升级，打造跨产品统一的透明“侧边栏 + 对讲机”：
+  - 新增 `board/session-hub.mjs`：零依赖内存实时会话中枢，桥接任意 `HostAdapter`（如 `adapters/acp`），缓存最近 200 条实时事件并广播给 SSE 客户端；
+  - `board/server.mjs` 新增 `GET /api/task/stream`（SSE 实时流）、`POST /api/task/send`（插话纠偏并落库 `session_message` 审计事件）、`POST /api/task/interrupt`（叫停并落库 `session_interrupt` 审计事件）；
+  - `board/page.html` 新增右侧滑动实时会话抽屉与 `aligning` 态展示；未绑定实时会话的任务自动优雅降级为只读账本流水视图。
+
+### 验证
+
+- 全仓单元测试 **140/140 全绿**（Node v24.23.0：`core` 68、`board` 17、`channels` 34、`scripts/project-index` 7、`workbuddy` 9、`acp` 5）+ `scripts/validate-plugin.mjs` 校验通过（`vibemission@0.8.0`）。
+
 ## v0.7.1 — 2026-12-03
 
 ### 文档

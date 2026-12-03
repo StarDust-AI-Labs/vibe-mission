@@ -5,7 +5,7 @@
 [English](README.en.md) · 简体中文
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Release](https://img.shields.io/badge/release-v0.7.1-blue.svg)](https://github.com/StarDust-AI-Labs/vibe-mission/releases/tag/v0.7.1)
+[![Release](https://img.shields.io/badge/release-v0.8.0-blue.svg)](https://github.com/StarDust-AI-Labs/vibe-mission/releases/tag/v0.8.0)
 [![Node](https://img.shields.io/badge/node-%E2%89%A523.4-brightgreen.svg)](package.json)
 [![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](package.json)
 
@@ -65,7 +65,7 @@ VibeMission 是一个**零第三方依赖、纯本地运行、轻量高性能**�
 
 ---
 
-## 三、当前支持的 Agent 产品（v0.7.1）
+## 三、当前支持的 Agent 产品（v0.8.0）
 
 VibeMission 采用 **Ports & Adapters（六边形）** 分层：原生旗舰体验优先，一套零依赖通用 ACP 适配器通吃主流 CLI/协议产品，纯 MCP 兜底封闭宿主。
 
@@ -168,9 +168,9 @@ vibe-mission/
 git clone https://github.com/StarDust-AI-Labs/vibe-mission.git
 cd vibe-mission
 
-# 1. 运行全仓测试（138 项，零外部依赖）
+# 1. 运行全仓测试（140 项，零外部依赖）
 npm test                                                       # core (68)
-node --test board/test/*.test.mjs                              # board (15)
+node --test board/test/*.test.mjs                              # board (17)
 node --test channels/test/*.test.mjs                           # channels (34)
 node --test scripts/project-index.test.mjs                     # routing (7)
 node --test adapters/workbuddy/taskpier/test/reconcile.test.mjs # workbuddy (9)
@@ -198,7 +198,7 @@ node board/server.mjs              # http://127.0.0.1:3210
 
 | 文档 | 内容 |
 |---|---|
-| [CHANGELOG.md](CHANGELOG.md) | 各版本更新记录（当前最新：`v0.7.1`） |
+| [CHANGELOG.md](CHANGELOG.md) | 各版本更新记录（当前最新：`v0.8.0`） |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | 分支规范、本地验证清单、WAL 账本安全备份规则与 SemVer 发版流程 |
 | [Mission 生命周期与任务卡](docs/mission-lifecycle.md) | 三层模型、六阶段准入、参谋对齐流程、验收标准写法与五段式汇报 |
 | [适配器契约](docs/adapters.md) · [adapter-acp](docs/adapter-acp.md) | Tier 0/1/2 能力阶梯、Ports & Adapters 端口定义与通用 ACP 设计 |
