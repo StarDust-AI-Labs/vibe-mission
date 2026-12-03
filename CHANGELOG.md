@@ -3,6 +3,16 @@
 本项目的版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)：`MAJOR.MINOR.PATCH`。
 正式版本以 annotated tag `vX.Y.Z` 标记，发布说明取本文件对应条目。
 
+## v0.7.1 — 2026-12-03
+
+### 文档
+
+- **中英文 README 全面更新与润色**（PR #24）：同步 `README.md` 与 `README.en.md` 至最新架构与能力——新增支持产品矩阵（ZCode Tier 2、Codex / Claude Code / Gemini CLI / 任意 ACP Agent Tier 1、WorkBuddy Tier 0、任意 MCP 宿主 Tier 0），更新参谋对齐模式（`aligning` 态与能力边界隔离）、`adapters/acp/` 仓库目录结构与全仓 138 项测试指引。
+
+### 验证
+
+- `node scripts/sync-core.mjs` 与 `node scripts/validate-plugin.mjs` 通过（`vibemission@0.7.1`）。
+
 ## v0.7.0 — 2026-12-03
 
 ### 新增
