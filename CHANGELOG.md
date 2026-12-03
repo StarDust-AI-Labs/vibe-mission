@@ -3,6 +3,20 @@
 本项目的版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)：`MAJOR.MINOR.PATCH`。
 正式版本以 annotated tag `vX.Y.Z` 标记，发布说明取本文件对应条目。
 
+## v0.7.0 — 2026-12-03
+
+### 新增
+
+- **零依赖通用 ACP 适配器**（PR #22）：新增 `adapters/acp/`（`presets.mjs`、`client.mjs`、`adapter.mjs`），基于纯 Node 原生 `child_process` + JSON-RPC 2.0 over stdio 实现 `HostAdapter` / `DispatchPort` / `ObservePort`；内置 `codex`（`codex-acp`）、`claude-code`（`claude-code-acp`）、`gemini-cli` 三个预设并支持自定义 ACP 命令；异步派工不阻塞入口，权限请求一律翻译为 `waiting_on_user` 绝不静默代批。
+
+### 修复
+
+- **WorkBuddy 适配器 Node 23.4+ 兼容与路径可移植性**（PR #21）：`install.mjs` 移除写死的 Node `22.22.2-6` 优先逻辑，改为显式校验 Node `>= 23.4.0`（支持 `VIBEMISSION_NODE` 覆盖）；`config/workbuddy.json` 与 `reconcile/observer.mjs` 移除个人硬编码目录，支持 `~/.workbuddy/...` 自动展开。
+
+### 验证
+
+- 全仓单元测试 **138/138 全绿**（Node v24.23.0：`core` 68、`board` 15、`channels` 34、`scripts/project-index` 7、`workbuddy` 9、`acp` 5）+ `scripts/validate-plugin.mjs` 校验通过（`vibemission@0.7.0`）。
+
 ## v0.6.0 — 2026-12-01
 
 ### 新增
