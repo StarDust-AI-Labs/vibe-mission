@@ -17,6 +17,7 @@
 
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveDbPath } from '../../../../core/src/dbpath.mjs';
@@ -43,6 +44,14 @@ const STATUS_MAP = new Map([
 export function translateStatus(workbuddyStatus) {
   if (typeof workbuddyStatus !== 'string') return null;
   return STATUS_MAP.get(workbuddyStatus.toLowerCase()) ?? workbuddyStatus.toLowerCase();
+}
+
+/** Expand leading `~/` or `~\\` to the current user's home directory. */
+export function expandHome(p, home = homedir()) {
+  if (typeof p !== 'string') return p;
+  if (p === '~') return home;
+  if (p.startsWith('~/') || p.startsWith('~\\')) return join(home, p.slice(2));
+  return p;
 }
 
 /** Read-only open of the WorkBuddy main db; throws to the caller (§15 degrade). */
@@ -116,8 +125,11 @@ function loadConfig() {
 export function reconcile(cfg, store) {
   const report = { at: Date.now(), dbOk: false, sessions: 0, automations: 0, taskFiles: 0, drift: [], unregistered: [], unavailable: [] };
 
+  const dbPath = expandHome(cfg.workbuddy.dbPath);
+  const tasksDir = expandHome(cfg.workbuddy.tasksDir);
+
   let db;
-  try { db = openWorkBuddyDb(cfg.workbuddy.dbPath); report.dbOk = true; }
+  try { db = openWorkBuddyDb(dbPath); report.dbOk = true; }
   catch (e) { report.unavailable.push(`workbuddy.db: ${e.message}`); }
 
   let sessions = [];
@@ -130,9 +142,9 @@ export function reconcile(cfg, store) {
     finally { db.close(); }
   }
 
-  const files = readTaskFiles(cfg.workbuddy.tasksDir);
+  const files = readTaskFiles(tasksDir);
   report.taskFiles = files.length;
-  report.evidence_ver = evidenceVersion(cfg.workbuddy.dbPath, cfg.workbuddy.tasksDir);
+  report.evidence_ver = evidenceVersion(dbPath, tasksDir);
   report.counts = store.counts();
 
   // Side A: TaskPier says active — is there any WorkBuddy-side evidence?
