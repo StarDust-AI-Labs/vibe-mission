@@ -137,6 +137,35 @@
   a { color:var(--brand); text-decoration:none; }
   a:focus-visible, summary:focus-visible { outline:2px solid var(--brand); outline-offset:2px; border-radius:4px; }
   @media (max-width: 700px) { .grid { grid-template-columns:1fr; } .lamps { width:100%; } }
+
+  .card { cursor: pointer; }
+  .drawer-mask { position: fixed; inset: 0; background: rgba(15, 23, 42, .45); z-index: 40; display: none; }
+  .drawer-mask.open { display: block; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(480px, 96vw); background: var(--card, #111827);
+    color: var(--fg, #e5e7eb); border-left: 1px solid var(--border, #263042); z-index: 50; display: flex;
+    flex-direction: column; transform: translateX(100%); transition: transform .18s ease; box-shadow: -8px 0 28px rgba(0,0,0,.35); }
+  .drawer.open { transform: translateX(0); }
+  .drawer-head { display: flex; align-items: center; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--border, #263042); }
+  .drawer-head .d-title { flex: 1; font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .drawer-badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(59,130,246,.16); color: #60a5fa; }
+  .drawer-badge.ro { background: rgba(148,163,184,.16); color: #94a3b8; }
+  .drawer-close { border: 0; background: transparent; color: inherit; font-size: 18px; cursor: pointer; padding: 2px 6px; }
+  .drawer-body { flex: 1; overflow-y: auto; padding: 14px 16px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; }
+  .drawer-sec h4 { margin: 0 0 8px; font-size: 12px; opacity: .75; text-transform: uppercase; letter-spacing: .04em; }
+  .stream-box { background: rgba(0,0,0,.22); border: 1px solid var(--border, #263042); border-radius: 8px;
+    padding: 10px; max-height: 240px; overflow-y: auto; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+  .stream-line { padding: 3px 0; border-bottom: 1px dashed rgba(148,163,184,.12); word-break: break-word; }
+  .stream-line:last-child { border-bottom: 0; }
+  .drawer-foot { padding: 12px 16px; border-top: 1px solid var(--border, #263042); display: flex; flex-direction: column; gap: 8px; }
+  .drawer-row { display: flex; gap: 8px; }
+  .drawer-input { flex: 1; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border, #263042);
+    background: rgba(0,0,0,.18); color: inherit; font-size: 13px; }
+  .drawer-btn { padding: 8px 12px; border-radius: 8px; border: 0; cursor: pointer; font-size: 12px; font-weight: 600;
+    background: #2563eb; color: #fff; }
+  .drawer-btn.stop { background: #dc2626; }
+  .drawer-btn:disabled { opacity: .45; cursor: not-allowed; }
+  .drawer-hint { font-size: 12px; opacity: .75; }
+
 </style>
 </head>
 <body>
@@ -160,6 +189,34 @@
   <details class="group" id="g-dead"><summary>🗑 失败 / 已取消 <span class="n">0</span></summary><div class="wrap"></div></details>
 </section>
 
+<div class="drawer-mask" id="drawerMask"></div>
+<aside class="drawer" id="drawer" aria-label="任务实时会话抽屉">
+  <div class="drawer-head">
+    <span class="mono" id="dRef">#</span>
+    <span class="d-title" id="dTitle">任务详情</span>
+    <span class="drawer-badge ro" id="dBadge">只读</span>
+    <button class="drawer-close" id="dClose" title="关闭">✕</button>
+  </div>
+  <div class="drawer-body">
+    <div class="drawer-sec">
+      <h4>实时会话流</h4>
+      <div class="stream-box" id="dStream"><div class="drawer-hint">暂无实时输出</div></div>
+    </div>
+    <div class="drawer-sec">
+      <h4>账本事件流水</h4>
+      <div class="stream-box" id="dEvents"><div class="drawer-hint">加载中…</div></div>
+    </div>
+  </div>
+  <div class="drawer-foot" id="dFoot">
+    <div class="drawer-hint" id="dHint">当前任务未绑定实时会话，仅展示账本流水与证据。</div>
+    <div class="drawer-row">
+      <input class="drawer-input" id="dInput" placeholder="向任务会话发送纠偏或补充指令…" disabled />
+      <button class="drawer-btn" id="dSend" disabled>发送</button>
+      <button class="drawer-btn stop" id="dStop" disabled>叫停</button>
+    </div>
+  </div>
+</aside>
+
 <footer>
   <span>数据源：本机任务库</span><span id="footmode"></span>
 </footer>
@@ -170,9 +227,9 @@ const boot = window.__TASKPIER_BOOT__;
 const isSnap = !!(boot && boot.mode === 'snapshot');
 let lastGeneratedAt = null;
 const LABEL = { running:'执行中', waiting_decision:'待决策', blocked:'阻塞', review:'待验收',
-                todo:'待派', inbox:'收件箱', done:'完成', failed:'失败', cancelled:'已取消' };
+                todo:'待派', aligning:'对齐中', inbox:'收件箱', done:'完成', failed:'失败', cancelled:'已取消' };
 const GLYPH = { running:'▶', waiting_decision:'❓', blocked:'⛔', review:'✅',
-                todo:'🗓', inbox:'📥', done:'🏁', failed:'💥', cancelled:'🚫' };
+                todo:'🗓', aligning:'🧭', inbox:'📥', done:'🏁', failed:'💥', cancelled:'🚫' };
 const PILL  = { running:'run', waiting_decision:'dec', blocked:'blk', review:'rev' };
 const COLS  = ['running','waiting_decision','blocked','review'];
 
@@ -196,7 +253,7 @@ function card(t){
   const why = t.blocked_reason ? `<div class="why">原因：${esc(t.blocked_reason)}</div>`
             : t.decision_question ? `<div class="why">问题：${esc(t.decision_question)}</div>` : '';
   const act = actionLine(t);
-  return `<article class="card ${PILL[t.status]||'run'}">
+  return `<article class="card ${PILL[t.status]||'run'}" data-task-id="${esc(t.id ?? ref)}">
     <span class="bar"></span>
     <div class="top"><span class="id mono" title="${esc(t.displayId)}">${esc(ref)}</span><button class="copy" data-copy="${esc(ref)}" title="复制任务编号">复制</button>
       <span class="pill ${PILL[t.status]||'run'}">${GLYPH[t.status]||''} ${LABEL[t.status]||t.status}</span></div>
@@ -234,7 +291,7 @@ function render(d){
     calm.hidden = true;
   }
 
-  const groups = [ ['g-todo',['todo','inbox']], ['g-done',['done']], ['g-dead',['failed','cancelled']] ];
+  const groups = [ ['g-todo',['todo','aligning','inbox']], ['g-done',['done']], ['g-dead',['failed','cancelled']] ];
   for (const [gid, sts] of groups) {
     const el = document.getElementById(gid);
     const list = sts.flatMap(s => d.columns[s] || []);
@@ -307,6 +364,121 @@ if (isSnap) {
     setTimeout(() => { busy = false; btn.disabled = false; label('刷新'); }, 1800);
   });
 }
+
+// 实时会话抽屉：点击任意任务卡打开，支持 SSE 实时流 + 插话发送 + 叫停（无实时会话时优雅降级为只读）
+const drawer = document.getElementById('drawer');
+const drawerMask = document.getElementById('drawerMask');
+const dRef = document.getElementById('dRef');
+const dTitle = document.getElementById('dTitle');
+const dBadge = document.getElementById('dBadge');
+const dStream = document.getElementById('dStream');
+const dEvents = document.getElementById('dEvents');
+const dInput = document.getElementById('dInput');
+const dSend = document.getElementById('dSend');
+const dStop = document.getElementById('dStop');
+const dHint = document.getElementById('dHint');
+let activeTaskId = null;
+let activeEs = null;
+
+function closeDrawer(){
+  drawer.classList.remove('open');
+  drawerMask.classList.remove('open');
+  if (activeEs) { activeEs.close(); activeEs = null; }
+  activeTaskId = null;
+}
+document.getElementById('dClose').addEventListener('click', closeDrawer);
+drawerMask.addEventListener('click', closeDrawer);
+
+function renderLiveLine(ev){
+  return `<div class="stream-line">[${esc(fmtTime(ev.ts))}] <b>${esc(ev.kind)}</b> ${esc(ev.detail || '')}</div>`;
+}
+function renderEvents(list){
+  if (!list || !list.length) return '<div class="drawer-hint">暂无事件记录</div>';
+  return list.map(e => `<div class="stream-line">[${esc(fmtTime(e.ts))}] <b>${esc(e.kind)}</b> (${esc(e.actor || '')}) ${esc(JSON.stringify(e.payload || {}))}</div>`).join('');
+}
+function applyLiveState(live){
+  const interactive = !!(live && live.interactive && !isSnap);
+  dBadge.textContent = interactive ? `实时会话 · ${live.host || 'acp'}` : '只读模式';
+  dBadge.classList.toggle('ro', !interactive);
+  dInput.disabled = !interactive;
+  dSend.disabled = !interactive;
+  dStop.disabled = !interactive;
+  dHint.textContent = interactive
+    ? `已连接 ${live.host || 'agent'} (${live.sessionId || ''})，可直接发送纠偏指令或叫停。`
+    : '当前任务未绑定实时会话，仅展示账本事件流水与验收证据。';
+  const evs = (live && Array.isArray(live.events)) ? live.events : [];
+  dStream.innerHTML = evs.length ? evs.map(renderLiveLine).join('') : '<div class="drawer-hint">暂无实时输出</div>';
+  dStream.scrollTop = dStream.scrollHeight;
+}
+
+function openDrawer(taskId){
+  if (isSnap || !taskId) return;
+  closeDrawer();
+  activeTaskId = taskId;
+  dRef.textContent = '#' + taskId;
+  dTitle.textContent = '加载中…';
+  dEvents.innerHTML = '<div class="drawer-hint">加载中…</div>';
+  drawer.classList.add('open');
+  drawerMask.classList.add('open');
+
+  if (typeof EventSource !== 'undefined') {
+    activeEs = new EventSource('/api/task/stream?id=' + encodeURIComponent(taskId));
+    activeEs.addEventListener('init', (ev) => {
+      try {
+        const data = JSON.parse(ev.data);
+        dRef.textContent = data.task.displayId || ('#' + data.task.id);
+        dTitle.textContent = data.task.title || '';
+        dEvents.innerHTML = renderEvents(data.events);
+        applyLiveState(data.live);
+      } catch {}
+    });
+    activeEs.addEventListener('live', (ev) => {
+      try {
+        const item = JSON.parse(ev.data);
+        const hint = dStream.querySelector('.drawer-hint');
+        if (hint) dStream.innerHTML = '';
+        dStream.insertAdjacentHTML('beforeend', renderLiveLine(item));
+        dStream.scrollTop = dStream.scrollHeight;
+      } catch {}
+    });
+  } else {
+    fetch('/api/task?id=' + encodeURIComponent(taskId)).then(r => r.json()).then(data => {
+      dRef.textContent = data.task.displayId || ('#' + data.task.id);
+      dTitle.textContent = data.task.title || '';
+      dEvents.innerHTML = renderEvents(data.events);
+      applyLiveState(data.live);
+    }).catch(() => {});
+  }
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.closest('.copy')) return;
+  const c = e.target.closest('.card[data-task-id]');
+  if (c && !isSnap) openDrawer(c.dataset.taskId);
+});
+
+async function sendSteering(){
+  const msg = dInput.value.trim();
+  if (!msg || !activeTaskId) return;
+  dSend.disabled = true;
+  try {
+    const r = await fetch('/api/task/send?id=' + encodeURIComponent(activeTaskId), {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ message: msg }),
+    });
+    if (r.ok) dInput.value = '';
+  } finally { dSend.disabled = false; }
+}
+dSend.addEventListener('click', sendSteering);
+dInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendSteering(); });
+dStop.addEventListener('click', async () => {
+  if (!activeTaskId) return;
+  dStop.disabled = true;
+  try {
+    await fetch('/api/task/interrupt?id=' + encodeURIComponent(activeTaskId), { method: 'POST' });
+  } finally { dStop.disabled = false; }
+});
+
 </script>
 </body>
 </html>
