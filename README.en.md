@@ -1,135 +1,121 @@
 # VibeMission
 
-> **One product, one interface agent.** ／ 一个产品，一个接口人。
+> **One product, one interface agent. Align first, dispatch async.** ／ 一个产品，一个接口人；先当参谋聊透思路，再异步派工不阻塞。
 
 English · [简体中文](README.md)
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-v1.0%20%C2%B7%20ZCode%20first-blue.svg)](#roadmap)
+[![Release](https://img.shields.io/badge/release-v0.7.0-blue.svg)](https://github.com/StarDust-AI-Labs/vibe-mission/releases/tag/v0.7.0)
 [![Node](https://img.shields.io/badge/node-%E2%89%A523.4-brightgreen.svg)](package.json)
+[![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](package.json)
 
-VibeMission runs on your machine and gives **each AI coding product its own interface agent** — one that registers tasks, dispatches them, tracks progress, chases stalls, and closes them out. You talk to one agent per product instead of hopping between N chat windows. Interface agents on different machines can also **roll up into a single read-only view**.
+VibeMission is a **zero-dependency, local-first, lightweight** task management and orchestration hub for AI coding agents. It gives **each AI coding product its own dedicated interface agent** — acting upward as your engineering advisor (aligning real intent, challenging blind spots, converging on a crisp plan) and downward as your dispatcher (async session execution, watchdog monitoring, three-state alerts, and evidence-backed review). Stay in one conversation window instead of juggling N agent tabs.
 
 ---
 
-## 1. The problem: the bottleneck is attention, not the model
+## 1. The Problem: The Bottleneck Is Attention, Not the Model
 
-Run a few agent tasks at once and *you* become the dispatcher: creating sessions, asking each one for status, unblocking stalls, remembering where every thread stands.
+Run several coding agents in parallel and *you* become the human scheduler: spinning up sessions, asking each window for status, noticing stalls hours late, and hunting through chat logs for proof.
 
 | Today | Consequence |
 |---|---|
-| 5 products = 5 windows | N threads held in your head at once |
-| Asking "is it done?" over and over | Hours spent chasing status |
-| An agent stuck on a permission prompt | You find out hours later, assuming it was working |
-| Digging through chat logs for evidence | Proof scattered, disputes unanswerable |
+| 5 products = 5 windows | N parallel threads stuck in your head |
+| Asking "is it done?" repeatedly | Time burned chasing status instead of making decisions |
+| An agent blocked on permissions | Discovered hours later while you assumed it was running |
+| Proof buried in chat history | Scattered screenshots and untraceable reviews |
 
 Put bluntly: **a single task is bounded by model capability; parallel tasks are bounded by human attention.**
 
 ---
 
-## 2. What it is
+## 2. Positioning & Core Principles
 
 ```
 Before:                          After:
 
  You ─┬─> WorkBuddy window         You
-      ├─> ZCode session A           │  talk to one interface agent
+      ├─> ZCode session A           │  stay in one continuous advisor chat
       ├─> ZCode session B           ▼
-      ├─> Codex window         ┌──────────────┐
-      └─> another window       │ Interface agent │ register · dispatch · chase · close
+      ├─> Codex / Claude tab   ┌──────────────┐
+      └─> another window       │ Interface    │ align · dispatch async · watch · report
          (you watch them all)  └──────┬───────┘
-                                     │ one ledger
+                                     │ one local ledger (MCP + SQLite)
                                      ▼
                             ┌──────────────────┐
-                            │ Task store (local)│ status · evidence · history
+                            │ Task store (WAL) │ state machine · evidence · events
                             └────────┬─────────┘
-                                     │ push in / pull back
+                                     │ thin adapters (push in / pull back)
                      ┌───────────────┼───────────────┐
                      ▼               ▼               ▼
-                  ZCode          WorkBuddy      Claude Code…
+                  ZCode         Codex / Claude   WorkBuddy
+              (Native Tier 2)    (ACP Tier 1)   (MCP Tier 0)
                      └──── execution stays inside each product ────┘
 ```
 
-**Six principles**
+**Six core principles**
 
-1. **One product, one interface agent.** ZCode gets one, WorkBuddy gets one; they never manage each other's work. Each agent's context is narrow and deep — it only knows one product's temperament.
-2. **Execution stays inside the product.** Vendors already invest heavily in harness, stability and tooling. VibeMission does not rebuild an execution engine.
-3. **One ledger, not one per product.** The product is a field on a task, not a separate system.
-4. **Multi-device roll-up, without overreach.** Interface agents across machines can be viewed together; commands are forwarded to the owning agent, the roll-up never dispatches directly.
-5. **Interrupt only when it matters.** You are pinged for blocked, needs-your-decision, and ready-for-review — nothing else.
-6. **Tracking, management and cleanup belong to the agent.** No status forms, no weekly reports, no manual archiving. You do two things: **state intent** and **approve**.
+1. **One product, one interface agent.** Each product gets its own owner agent with narrow, deep context — no cross-product micromanagement.
+2. **Advisor first, async dispatch second.** The entry chat is a thinking partner, not a rigid ticket form. Clarify real intent and challenge flaws in `aligning` state; once you approve, dispatch asynchronously to an isolated task session so **your main chat is never blocked**.
+3. **Execution stays inside the product — keep VibeMission ultra-light.** Never rebuild vendor harnesses or sandboxes. `core` uses zero third-party dependencies (pure Node.js stdlib + native `node:sqlite` WAL).
+4. **One shared local ledger.** Product is just a field on a task; multi-device roll-ups remain read-only without overreaching across products.
+5. **Interrupt only when it matters.** Silent tracking by default; outbound alerts fire only on **`blocked`**, **`waiting_decision`**, and **`review`**.
+6. **You do two things.** Tracking, chasing, and archiving belong to the agent. You only **align intent** and **approve outcomes** (**only a human can mark a task `done`**).
 
-**What it is not**: not an execution engine, not a multi-agent framework, not a general project-management tool (Gantt/timesheets), and it does not dispatch across products.
-
----
-
-## 3. Value at a glance
-
-```mermaid
-flowchart LR
-  subgraph BEFORE["Today: you are the dispatcher"]
-    direction TB
-    U1((You)) --> W1[WorkBuddy window]
-    U1 --> W2[ZCode session A]
-    U1 --> W3[ZCode session B]
-    U1 --> W4[Codex window]
-    U1 --> W5[Other windows]
-  end
-
-  subgraph AFTER["After: the agent watches for you"]
-    direction TB
-    U2((You)) -->|one sentence / one approval| F1[ZCode agent]
-    U2 -->|one sentence / one approval| F2[WorkBuddy agent]
-    F1 --> L[(Task ledger<br/>status · evidence · history)]
-    F2 --> L
-    L --> A1[ZCode execution]
-    L --> A2[WorkBuddy execution]
-    L --> B1[Board / three-state alerts]
-  end
-
-  BEFORE -.->|hand over the watching| AFTER
-```
+**What it is not**: not an execution engine, not a heavy multi-agent framework, and not a Gantt-chart project management suite.
 
 ---
 
-## 4. How one task flows
+## 3. Supported Agent Products (`v0.7.0`)
+
+Built on **Ports & Adapters**: native integrations deliver flagship desktop UX, a single zero-dependency universal **ACP** adapter covers CLI/protocol-native coding agents with zero boilerplate, and bare MCP serves as a zero-cost fallback.
+
+| Product / Ecosystem | Tier | Integration | Capabilities |
+|---|---|---|---|
+| **ZCode** | **Tier 2 (Native Flagship)** | Plugin + `SessionStart` hook + native session tools + MCP (`adapters/zcode/`) | Full loop: advisor alignment, isolated child sessions, watchdog patrol, Feishu three-state alerts, web board |
+| **OpenAI Codex** | **Tier 1 (Universal ACP)** | `adapters/acp/` built-in `codex` preset (via `codex-acp` over Codex App Server) | Create session, async prompt & follow-up, streaming activity, permission requests → `waiting_on_user`, cancel |
+| **Claude Code** | **Tier 1 (Universal ACP)** | `adapters/acp/` built-in `claude-code` preset (via `claude-code-acp`) | Same full ACP loop with zero extra adapter code |
+| **Gemini CLI** | **Tier 1 (Universal ACP)** | `adapters/acp/` built-in `gemini-cli` preset (`gemini --experimental-acp`) | Same full ACP loop |
+| **Any ACP Agent** | **Tier 1 (Universal ACP)** | `createAcpAdapter({ id, command, args })` — one launch config | Plugs directly into `DispatchPort` + `ObservePort` |
+| **WorkBuddy** | **Tier 0 (Reference MCP)** | `adapters/workbuddy/taskpier/install.mjs` + foreman skill + read-only reconcile | Task ledger registration, tracking, Feishu replies, host drift reconciliation (`reconcile/observer.mjs`) |
+| **Any MCP Host** | **Tier 0 (Fallback)** | Mount `core/src/mcp-server.mjs` (7 standard MCP tools with explicit boolean annotations) | Shared ledger, validated state machine, board & alerts |
+
+---
+
+## 4. How a Mission Flows
 
 ```
-You say it → keep the raw words → fill the gaps → write the task card → optimize the prompt → dispatch
-                                    │
-                     ┌──────────────┼──────────────┐
-                     ▼              ▼              ▼
-              acceptance         risks        decision points
+Raw message → Capture (inbox) → Advisor alignment & challenge (aligning) → Approved (todo) → Async dispatch (running)
+                                                                                                    │
+                                                     ┌──────────────────────────────────────────────┼──────────────────────────────────────────────┐
+                                                     ▼                                              ▼                                              ▼
+                                           Blocked / decision alert                        Evidence verification (review)                  Human approval (done)
 ```
 
-**You show up twice**: to hand it over, and to accept it (plus once more if a decision is needed).
+- **Capability-boundary isolation**: Entry chat allows natural multi-turn alignment and read-only lookups without rigid timers, while strictly forbidding workspace mutations or heavy jobs in the entry turn.
+- **Observable acceptance criteria**:
 
-**The task card** carries six things: goal, acceptance criteria, risks, pending decisions, evidence, status.
-
-**Acceptance criteria must be observable:**
-
-| ❌ | ✅ |
+| ❌ Vague | ✅ Verifiable |
 |---|---|
-| "Feels smooth" | Home cover appears within 2s on iPhone 13 Safari; no blank frame when paging |
-| "Share bug fixed" | Share link opens in WeChat with cover rendered; console has no errors |
+| "Feels smooth" | Home cover renders within 2s on iPhone 13 Safari; zero blank frames on page turn |
+| "Share bug fixed" | Share link opens in WeChat with cover visible and zero console errors |
 
-**Hard rules**: no acceptance criteria, no dispatch; incomplete evidence, no review; **only a human can mark it done.**
+- **Three hard gates**: no dispatch without acceptance criteria; no `review` without verifiable evidence; **only a human can set `done`**.
 
 ---
 
-## 5. One question, five answers
+## 5. Unified Five-Part Reporting
 
-Ask "how is everything going" and the reply always has the same shape:
+Ask "how are things going?" and get a consistent, conclusion-first snapshot:
 
+```text
+Conclusion: healthy overall — 2 running, 1 blocked, 1 waiting on you
+Waiting on you: up to 3 items, each with options and a recommendation
+Blocked: reason + owner + what unblocks it
+Running: next step + ETA per task
+Just finished: title + evidence links
 ```
-Conclusion: all healthy — 2 running, 1 blocked, 1 waiting on you
-Waiting on you: at most 3 items, each with options and a recommendation
-Blocked: why + who owns it + what would unblock it
-Running: next step + ETA for each
-Just finished: name + evidence link
-```
 
-Report only when something changed; otherwise say "same as last time". No scheduled progress spam — interrupt only when it matters.
+No news means one line ("same as last time") — zero progress spam.
 
 ---
 
@@ -137,89 +123,90 @@ Report only when something changed; otherwise say "same as last time". No schedu
 
 ```mermaid
 flowchart TB
-  H[You · Feishu or local session] --> F[Interface agent<br/>per product]
-  F -->|MCP tool surface| S[(Task store, SQLite<br/>8 states + event log + product dimension)]
-  S --> ADP[Adapters<br/>push in / pull back]
-  ADP --> P1[ZCode<br/>plugin + hooks + session tools]
-  ADP --> P2[WorkBuddy<br/>foreman + reconciliation]
-  ADP --> P3[Claude Code / Codex<br/>ACP protocol]
-  S --> VIEW[Board / three-state alerts]
+  H[You · Feishu or local chat] --> F[Interface agent<br/>advisor alignment + orchestration]
+  F -->|7 annotated MCP tools| S[(Local ledger · SQLite WAL<br/>explicit FSM + event log + product field)]
+  S --> ADP[Thin Adapters · Ports & Adapters]
+  ADP --> P1[ZCode<br/>native plugin + hooks + session tools]
+  ADP --> P2[Codex / Claude Code / Gemini CLI<br/>adapters/acp zero-dep client]
+  ADP --> P3[WorkBuddy / Any MCP Host<br/>reference MCP + read-only reconcile]
+  S --> VIEW[Local/Hosted Board + Feishu Alerts + Watchdog]
 ```
 
 | Layer | Owner | Responsibility |
 |---|---|---|
-| Interface agent | VibeMission | Intent, registration, dispatch, chasing, cleanup, reporting |
-| Task ledger | VibeMission | State machine, event log, idempotency, product dimension |
-| Adapter | VibeMission (thin) | Push in / pull back; never executes |
-| Execution | **Each product** | Harness, tools, sandbox, retries, delivery quality |
+| Interface agent (Owner) | VibeMission | Advisor alignment, intent routing, framing, async dispatch, reporting |
+| Core ledger | VibeMission | SQLite WAL store, explicit FSM, event log, 7 boolean-annotated MCP tools |
+| Adapters | VibeMission (thin) | Protocol translation only — zero business logic |
+| Execution | **Each agent product** | Harness, sandbox, tools, retries, and delivery quality |
 
 ---
 
-## 7. Roadmap
+## 7. Repository Layout
 
-| # | Product | Integration | When |
-|---|---|---|---|
-| 1 | **ZCode** | Plugin + hooks + native session tools | v1.0 |
-| 2 | WorkBuddy | Foreman role card + read-only reconciliation | after v1.0 |
-| 3 | Multi-device roll-up | Read-only aggregation | later |
-| 4 | Claude Code / Codex | ACP protocol | later |
-
-**v1.0 gates**: single-product loop working · resumable follow-ups · acceptance rules enforced · alerts that actually reach you · seven days of real use.
-
----
-
-## 8. Repository layout
-
-```
+```text
 vibe-mission/
 ├── adapters/
-│   ├── zcode/vibemission/      ZCode plugin (first): manifest + task store + hooks + owner skill
-│   └── workbuddy/taskpier/     WorkBuddy prototype: foreman card + read-only reconciliation
-├── core/                       Canonical source: store / state-machine / tools / mcp-server (25 tests)
-├── board/                      Local web board (server + page + snapshot export)
-├── channels/feishu/            Three-state alert push (idempotent)
-├── docs/                       Architecture, adapter contract, mission lifecycle, ACP, research
-├── scripts/                    Plugin validation / core sync / release checks
+│   ├── zcode/vibemission/      ZCode plugin (Tier 2 flagship): manifest + synced core + hooks + owner skill
+│   ├── acp/                    Universal ACP adapter (Tier 1): zero-dep client + Codex/Claude/Gemini presets
+│   └── workbuddy/taskpier/     WorkBuddy adapter (Tier 0): reference installer + foreman skill + reconcile
+├── core/                       Canonical core (zero deps): store / state-machine / budget / entry / tools / mcp-server
+├── board/                      Local web board (server + page + on-demand hosted sync)
+├── channels/                   Ingress routing & idempotent Feishu three-state alerts
+├── docs/                       Architecture, adapter contract, mission lifecycle, ACP, watchdog, prior art
+├── scripts/                    Plugin validator / core sync / project-index router / watchdog patrol
+├── projects.json               Project index: intent → project → workspace directory
 └── marketplace.json            Local ZCode plugin marketplace entry
 ```
 
 ---
 
-## 9. Quick start
+## 8. Quick Start
+
+> Requires **Node.js `>= 23.4.0`** (uses built-in `node:sqlite`, zero third-party dependencies — no `npm install` needed).
 
 ```bash
 git clone https://github.com/StarDust-AI-Labs/vibe-mission.git
 cd vibe-mission
 
-# tests (25 in core)
-node --test core/test/*.test.mjs
+# 1. Run full test suite (138 tests, zero external deps)
+npm test                                                       # core (68)
+node --test board/test/*.test.mjs                              # board (15)
+node --test channels/test/*.test.mjs                           # channels (34)
+node --test scripts/project-index.test.mjs                     # routing (7)
+node --test adapters/workbuddy/taskpier/test/reconcile.test.mjs # workbuddy (9)
+node --test adapters/acp/test/acp.test.mjs                     # acp (5)
 
-# local board
-node board/server.mjs        # http://127.0.0.1:3210
-
-# validate plugin manifest
+# 2. Validate plugin manifests & bundled core sync
 node scripts/validate-plugin.mjs   # expect: validate: PASS
+
+# 3. Start the local board
+node board/server.mjs              # http://127.0.0.1:3210
 ```
 
-**Install in ZCode**: Plugins → add local directory → pick `adapters/zcode` in this repo.
+### Connecting Your Host
+- **ZCode (Tier 2)**: Plugins → add local directory → select `adapters/zcode`.
+- **Codex / Claude Code / Gemini CLI (Tier 1 ACP)**: See [adapters/acp/README.md](adapters/acp/README.md) — use `createAcpAdapter('codex')`, `'claude-code'`, `'gemini-cli'`, or any custom ACP command.
+- **WorkBuddy (Tier 0)**: Run `node adapters/workbuddy/taskpier/install.mjs --apply` (omit `--apply` for dry-run), then restart WorkBuddy.
+- **Hosted Board (optional)**: On-demand push via `node board/publish.mjs --demand` (see [docs/hosted-board.md](docs/hosted-board.md)).
 
 ---
 
-## 10. Docs
+## 9. Documentation
 
-| Doc | Content |
+| Doc | Summary |
 |---|---|
-| [Mission lifecycle & task card](docs/mission-lifecycle.md) | Three-level model, six-stage gates, card fields, acceptance wording, intake pipeline, reporting |
-| [Adapter contract](docs/adapters.md) | Tier 0/1/2 capability ladder, ports, six-step onboarding |
-| [adapter-acp](docs/adapter-acp.md) | Why a generic dispatch plug exists: translation only, capability declaration with graceful degradation |
-| [Prior art](docs/research/2026-11-24-prior-art.md) | Comparison with AgentRQ / Vibe Kanban / Backlog.md and 7 more |
-| [Reuse map](docs/research/2026-11-24-reuse-map.md) | Which OSS pieces to adopt, and license red lines |
-| [Architecture](docs/architecture.md) · [Status model](docs/status-model.md) · [Decisions](docs/decisions.md) | Layers, 8-state lifecycle, key trade-offs |
+| [CHANGELOG.md](CHANGELOG.md) | Release history (latest: `v0.7.0`) |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | Branching, verification checklist, WAL backup rule, SemVer release flow |
+| [Mission lifecycle & task card](docs/mission-lifecycle.md) | Three-layer model, advisor alignment, six-stage gates, acceptance rules, reporting |
+| [Adapter contract](docs/adapters.md) · [adapter-acp](docs/adapter-acp.md) | Tier 0/1/2 capability ladder, Ports & Adapters, universal ACP design |
+| [Design philosophy](docs/design-philosophy.md) · [Architecture](docs/architecture.md) · [Status model](docs/status-model.md) | Role boundaries, session isolation, state machine, [decisions log](docs/decisions.md) |
+| [Continuity & metrics](docs/continuity-metrics.md) · [Watchdog](docs/watchdog.md) | Session continuity, delivery metrics, stall & PR/CI patrol |
+| [Prior art](docs/research/2026-11-24-prior-art.md) · [Reuse map](docs/research/2026-11-24-reuse-map.md) | Comparison with AgentRQ, Vibe Kanban, Backlog.md, and 7 other tools |
 
 ---
 
-## 11. License
+## 10. License
 
 [MIT](LICENSE) © StarDust AI Labs
 
-> v1.0 is in development; interfaces and data shapes may still change. Issues discussing positioning and design are welcome.
+> Issues and PRs are welcome.

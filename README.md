@@ -1,127 +1,113 @@
 # VibeMission
 
-> **一个产品，一个接口人。** ／ *One product, one interface agent.*
+> **一个产品，一个接口人；先当参谋聊透思路，再异步派工不阻塞。** ／ *One product, one interface agent. Align first, dispatch async.*
 
 [English](README.en.md) · 简体中文
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-v1.0%20%C2%B7%20ZCode%20first-blue.svg)](#路线)
+[![Release](https://img.shields.io/badge/release-v0.7.0-blue.svg)](https://github.com/StarDust-AI-Labs/vibe-mission/releases/tag/v0.7.0)
 [![Node](https://img.shields.io/badge/node-%E2%89%A523.4-brightgreen.svg)](package.json)
+[![Dependencies](https://img.shields.io/badge/dependencies-zero-brightgreen.svg)](package.json)
 
-VibeMission 跑在你本机：**每个 agent 产品配一位接口人**，替你登记、派工、盯进度、催办、收尾。你只跟当前产品的接口人说话，不再在 N 个对话框之间来回切换。多台设备上的接口人还能**汇总到一处看全**。
+VibeMission 是一个**零第三方依赖、纯本地运行、轻量高性能**的 AI 编码任务管理与编排中台：**每个 AI 编码产品配一位专属接口人**，对上当你的工程参谋（对齐真实意图、主动挑毛病、收敛方案），对下做上传下达（异步派工、盯进度、看门狗巡检、三态告警、证据验收）。你只需守着一个熟悉的聊天窗口持续对话，不再在 N 个 Agent 窗口之间疲于奔命。
 
 ---
 
 ## 一、要解决的问题：瓶颈不在模型，在人的注意力
 
-同时开几个 agent 任务，人就成了调度员：建会话、逐个问进度、处理卡死、记住每条线做到哪一步。任务越多，越不是模型不够用，而是**人脑里挂着的线程太多**。
+同时开几个 Agent 任务，人就会退化成“人工调度员”：建会话、逐个问进度、处理卡死、记住每条线做到哪一步。任务越多，越不是模型不够用，而是**人脑里挂着的线程太多**。
 
 | 现在 | 后果 |
 |---|---|
 | 5 个产品 = 5 个窗口 | N 条线要同时记在脑子里 |
-| 挨个问"好了吗" | 大量时间花在追问上 |
-| agent 卡在权限 / 等决策 | 几小时后你才知道，期间一直以为它在跑 |
-| 验收翻聊天记录找截图 | 证据散落，争议时说不清 |
+| 挨个问“好了吗” | 大量精力消耗在追问与切换上下文上 |
+| Agent 卡在权限 / 等决策 | 几小时后才发现，期间一直误以为还在跑 |
+| 验收翻聊天记录找截图 | 证据散落，回溯与排错成本极高 |
 
 一句话：**单个任务的上限是模型能力，并行任务的上限是人的注意力。**
 
 ---
 
-## 二、它是什么（定位）
+## 二、它是什么（定位与六条主张）
 
 ```
 先看问题：                      再看它：
 
  你 ─┬─> WorkBuddy 窗口           你
-     ├─> ZCode 会话 A               │  只跟当前产品的接口人说话
+     ├─> ZCode 会话 A               │  在一个窗口里跟参谋持续对话
      ├─> ZCode 会话 B               ▼
-     ├─> Codex 窗口            ┌──────────────┐
-     └─> 另一个窗口            │  产品接口人   │ 登记·派工·催办·收尾
+     ├─> Codex / Claude 窗口   ┌──────────────┐
+     └─> 另一个窗口            │  产品接口人   │ 对齐思路 · 异步派工 · 盯守 · 汇报
         （你得盯住每一条）      └──────┬───────┘
-                                     │ 一套账本
+                                     │ 一套本地账本（MCP + SQLite）
                                      ▼
                             ┌──────────────────┐
-                            │ 任务库（本地）    │ 状态·证据·历史
+                            │ 任务库（本地）    │ 状态机 · 证据 · 事件流水
                             └────────┬─────────┘
-                                     │ 派进去 / 收回来
+                                     │ 派进去 / 收回来（薄适配）
                      ┌───────────────┼───────────────┐
                      ▼               ▼               ▼
-                  ZCode          WorkBuddy      Claude Code…
-                     └────── 执行留在产品内部完成 ──────┘
+                  ZCode          Codex / Claude   WorkBuddy
+                 (原生 Tier 2)     (ACP Tier 1)    (MCP Tier 0)
+                     └────── 执行留在各产品内部完成 ──────┘
 ```
 
-**六条主张**
+**六条核心主张**
 
-1. **一个产品，一个接口人。** ZCode 一位、WorkBuddy 一位，各管自己那一摊，不互相代管。负责人的上下文窄而深——只懂一个产品的脾气。
-2. **执行留在产品内部。** 大厂 agent 产品在 harness、稳定性、工具链上各有真本事，任务就该在它们内部干完、交付。VibeMission 不重做执行引擎。
-3. **一套账本，不按产品分裂。** 任务表只有一份，产品是任务上的一个字段；换产品不用换脑子。
-4. **多设备可汇总，汇总不越权。** 多个设备上的接口人能汇到一处看全；下达时转给对应接口人，汇总层不直接派工。
-5. **该打扰时才打扰。** 只在阻塞、待你决策、待验收三种状态找你，其余安静跟踪。
-6. **跟踪、管理、清理全交给 agent。** 人不填状态、不写周报、不手动归档。人只做两件事：**下达意图**和**拍板**。
+1. **一个产品，一个接口人。** 各产品由专属接口人专职管理，互不代管，上下文窄而深。
+2. **先当参谋，再做派工。** 入口会话不是机械工单录入台——先穿透表层话术对齐真实意图、主动挑毛病排雷（`aligning` 态），重要任务拍板后再异步派发到独立执行会话，**绝不阻塞当前聊天窗口**。
+3. **执行留在产品内部，保持极致轻量。** 不重复造执行引擎、不引入重型框架；`core` 零第三方依赖，纯 Node 原生 + 本地 SQLite WAL。
+4. **一套账本，不按产品分裂。** 所有产品的任务共用同一份本地账本，产品只是任务上的一个字段；多设备可只读汇总，但不越权跨产品派工。
+5. **该打扰时才打扰。** 默认静默跟踪，仅在 **阻塞（`blocked`）**、**待决策（`waiting_decision`）**、**待验收（`review`）** 三态主动推送。
+6. **人只做两件事。** 跟踪、催办、清理全交给 Agent；人不填状态、不写周报、不手动归档，只负责**聊清意图**与**拍板验收**（**只有人能把任务置为 `done`**）。
 
-**它不是什么**：不是执行引擎，不是多 agent 框架，不是通用项目管理工具（甘特/工时），也不做跨产品派工。
+**它不是什么**：不是执行引擎，不是重型多 Agent 编排框架，也不是甘特图/工时类通用项目管理工具。
 
 ---
 
-## 三、价值示意图
+## 三、当前支持的 Agent 产品（v0.7.0）
 
-```mermaid
-flowchart LR
-  subgraph BEFORE["现在：你是调度员"]
-    direction TB
-    U1((你)) --> W1[WorkBuddy 窗口]
-    U1 --> W2[ZCode 会话 A]
-    U1 --> W3[ZCode 会话 B]
-    U1 --> W4[Codex 窗口]
-    U1 --> W5[其它窗口]
-  end
+VibeMission 采用 **Ports & Adapters（六边形）** 分层：原生旗舰体验优先，一套零依赖通用 ACP 适配器通吃主流 CLI/协议产品，纯 MCP 兜底封闭宿主。
 
-  subgraph AFTER["之后：接口人替你盯"]
-    direction TB
-    U2((你)) -->|说一句话 / 拍板| F1[ZCode 接口人]
-    U2 -->|说一句话 / 拍板| F2[WorkBuddy 接口人]
-    F1 --> L[(任务账本<br/>状态·证据·历史)]
-    F2 --> L
-    L --> A1[ZCode 执行]
-    L --> A2[WorkBuddy 执行]
-    L --> B1[看板 / 三态告警]
-  end
-
-  BEFORE -.->|把盯守负担交出去| AFTER
-```
+| 产品 / 生态 | 适配层级 | 接入方式 | 当前能力 |
+|---|---|---|---|
+| **ZCode** | **Tier 2（原生旗舰）** | 插件 + `SessionStart` 钩子 + 原生会话工具 + MCP（`adapters/zcode/`） | 完整闭环：参谋对齐、自动建/命名/续聊子会话、看门狗巡检、飞书三态告警、看板 |
+| **OpenAI Codex** | **Tier 1（通用 ACP）** | `adapters/acp/` 内置 `codex` preset（经 `codex-acp` 桥接 Codex App Server） | 建会话、异步派工、续聊、流式进度、权限请求转 `waiting_on_user`、中断取消 |
+| **Claude Code** | **Tier 1（通用 ACP）** | `adapters/acp/` 内置 `claude-code` preset（经 `claude-code-acp`） | 同上（标准 ACP 协议通吃，零额外适配代码） |
+| **Gemini CLI** | **Tier 1（通用 ACP）** | `adapters/acp/` 内置 `gemini-cli` preset（`gemini --experimental-acp`） | 同上（标准 ACP 协议通吃） |
+| **任意 ACP Agent** | **Tier 1（通用 ACP）** | `createAcpAdapter({ id, command, args })` 填一行启动命令即可 | 自动接入 `DispatchPort` + `ObservePort` |
+| **WorkBuddy** | **Tier 0（引用式 MCP）** | `adapters/workbuddy/taskpier/install.mjs` + 包工头岗位卡 + 只读对账 | 任务登记、状态跟踪、飞书回复、本地库只读对账（`reconcile/observer.mjs`） |
+| **任意 MCP 宿主** | **Tier 0（零成本兜底）** | 直接挂载 `core/src/mcp-server.mjs`（7 个带完整布尔标注的标准 MCP 工具） | 统一账本登记、状态机校验、看板与告警 |
 
 ---
 
 ## 四、一次任务怎么走
 
 ```
-你说一句 → 留存原话 → 补齐澄清 → 写成任务卡 → 优化提示词 → 建会话执行
-                                    │
-                     ┌──────────────┼──────────────┐
-                     ▼              ▼              ▼
-                  验收标准        风险清单        待拍板点
+你说一句 → 留存原话(inbox) → 参谋对齐与挑毛病(aligning) → 拍板定稿(todo) → 异步派工(running)
+                                                                              │
+                                               ┌──────────────────────────────┼──────────────────────────────┐
+                                               ▼                              ▼                              ▼
+                                       卡住/待决策告警                  交付核验与证据包(review)            人工拍板(done)
 ```
 
-**人只出场两次**：下达时一次，验收时一次（中途需要拍板才多一次）。
+- **入口与执行强隔离**：按**能力边界**划分职责（废除死板的 3 秒/问一次限制）——入口允许自由多轮对齐思考与查册，严禁直接改工作区代码或跑重任务；重执行一律派给独立任务会话。
+- **验收标准必须可观察**：
 
-**任务卡六件事**：目标、验收标准、风险、待拍板点、证据、状态。
-
-**验收标准必须可观察**：
-
-| ❌ | ✅ |
+| ❌ 不合格 | ✅ 合格 |
 |---|---|
 | 体验流畅 | iPhone 13 Safari 首屏 2 秒内出现封面，翻页无白屏 |
 | 修好了分享问题 | 微信内打开分享链接正常显示封面，控制台无报错 |
 
-**硬规则**：没有验收标准不许派工；证据不齐不许进验收；**只有人能说"完成"**。
+- **三条硬规则**：没有验收标准不许派工；证据不齐不许进 `review`；**只有人能置 `done`**。
 
 ---
 
 ## 五、统一汇报
 
-你问一句"进展怎么样"，回答固定五段：
+你问一句“进展怎么样”，回答固定五段，结论先行：
 
-```
+```text
 结论：整体正常，2 件在跑，1 件卡住，1 件等你拍板
 等你拍板：最多 3 条，带选项和建议
 卡住的：原因 + 卡在谁那里 + 需要什么
@@ -129,7 +115,7 @@ flowchart LR
 刚完成：名称 + 证据链接
 ```
 
-有变化才说；没变化就一句"和上次一样"。不主动发全量日报——该打扰才打扰。
+有变化才说；没变化就一句“和上次一样”。不主动发全量日报——该打扰才打扰。
 
 ---
 
@@ -137,118 +123,94 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-  H[你（飞书 / 本地会话）] --> F[产品接口人<br/>owner agent]
-  F -->|MCP 工具面| S[(任务库 SQLite<br/>8 态 + 事件流水 + product 维度)]
-  S --> ADP[适配器<br/>派进去 / 收回来]
-  ADP --> P1[ZCode<br/>插件 + 钩子 + 会话工具]
-  ADP --> P2[WorkBuddy<br/>包工头 + 对账]
-  ADP --> P3[Claude Code / Codex<br/>ACP 通用协议]
-  S --> VIEW[看板 / 飞书三态告警]
+  H[你（飞书 / 本地入口会话）] --> F[产品接口人<br/>参谋对齐 + 上传下达]
+  F -->|7 个标准 MCP 工具| S[(本地任务账本 SQLite WAL<br/>显式状态机 + 事件流水 + product 维度)]
+  S --> ADP[薄适配层 Ports & Adapters]
+  ADP --> P1[ZCode<br/>原生插件 + 钩子 + 会话工具]
+  ADP --> P2[Codex / Claude Code / Gemini CLI<br/>adapters/acp 零依赖通用客户端]
+  ADP --> P3[WorkBuddy / 任意 MCP 宿主<br/>引用式 MCP + 只读对账]
+  S --> VIEW[本地/云端看板 + 飞书三态告警 + Watchdog 值守]
 ```
 
 | 层 | 归谁 | 职责 |
 |---|---|---|
-| 接口人 | VibeMission | 意图理解、登记、派工、催办、清理、汇报 |
-| 任务账本 | VibeMission | 状态机、事件流水、幂等、产品维度 |
-| 适配器 | VibeMission（薄） | 派进去 / 收回来，不实现执行 |
-| 执行 | **各 agent 产品** | harness、工具、沙箱、重试、交付质量 |
+| 接口人（Owner） | VibeMission | 参谋对齐、意图路由、立项定稿、异步派工、催办汇报 |
+| 核心账本（Core） | VibeMission | SQLite WAL 存储、显式状态机、事件流水、7 个带布尔标注的 MCP 工具 |
+| 适配层（Adapters） | VibeMission（薄） | 协议翻译（派进去 / 收回来），零业务逻辑 |
+| 执行引擎 | **各 Agent 产品** | Harness、沙箱、工具链、重试与交付质量 |
 
 ---
 
-## 七、路线
+## 七、仓库结构
 
-| 顺序 | 产品 | 接入方式 | 时点 |
-|---|---|---|---|
-| 1 | **ZCode** | 插件 + 钩子 + 原生会话工具 | v1.0 首发 |
-| 2 | WorkBuddy | 包工头岗位卡 + 只读对账 | 首发后 |
-| 3 | 多设备汇总 | 只读看全 | 之后 |
-| 4 | Claude Code / Codex | ACP 通用协议 | 更后 |
-
-**v1.0 发布门槛**：单产品闭环跑通 · 隔天续做不断线 · 验收口径生效 · 打扰有效 · 七天真实使用。
-
----
-
-## 八、仓库结构
-
-```
+```text
 vibe-mission/
 ├── adapters/
-│   ├── zcode/vibemission/      ZCode 插件（首发）：插件清单 + 任务库 + 钩子 + 接口人技能
-│   └── workbuddy/taskpier/     WorkBuddy 原型：包工头岗位卡 + 只读对账
-├── core/                       规范源：store / state-machine / tools / mcp-server（25 个测试）
-├── board/                      本地看板（server + page + 快照发布）
-├── channels/feishu/            三态告警推送（幂等）
-├── docs/                       架构、适配器契约、任务生命周期、ACP 设计、调研
-├── scripts/                    插件校验 / core 同步 / 发布检查 / 看门狗巡检（watchdog）
+│   ├── zcode/vibemission/      ZCode 插件（Tier 2 旗舰）：清单 + 同步 core + 钩子 + 参谋技能
+│   ├── acp/                    通用 ACP 适配器（Tier 1）：零依赖客户端 + Codex/Claude/Gemini 预设
+│   └── workbuddy/taskpier/     WorkBuddy 适配器（Tier 0）：引用式安装器 + 包工头岗位卡 + 只读对账
+├── core/                       核心规范源（零依赖）：store / state-machine / budget / entry / tools / mcp-server
+├── board/                      本地看板（server + page + 按需/云端快照发布）
+├── channels/                   入口路由与飞书三态幂等告警推送
+├── docs/                       架构、适配器契约、任务生命周期、ACP 设计、看门狗与调研文档
+├── scripts/                    插件校验 / core 同步 / 项目目录路由 / 看门狗巡检（watchdog）
 ├── projects.json               项目索引：意图 → 项目 → 执行目录（workspace）
 └── marketplace.json            ZCode 本地插件市场入口
 ```
 
 ---
 
-## 九、快速开始
+## 八、快速开始
+
+> 环境要求：**Node.js `>= 23.4.0`**（使用原生 `node:sqlite`，零第三方依赖，无需 `npm install`）。
 
 ```bash
 git clone https://github.com/StarDust-AI-Labs/vibe-mission.git
 cd vibe-mission
 
-# 建目录：共享账本 + 每个产品一间办公室（幂等）
+# 1. 运行全仓测试（138 项，零外部依赖）
+npm test                                                       # core (68)
+node --test board/test/*.test.mjs                              # board (15)
+node --test channels/test/*.test.mjs                           # channels (34)
+node --test scripts/project-index.test.mjs                     # routing (7)
+node --test adapters/workbuddy/taskpier/test/reconcile.test.mjs # workbuddy (9)
+node --test adapters/acp/test/acp.test.mjs                     # acp (5)
+
+# 2. 校验插件清单与 core 同步状态
+node scripts/validate-plugin.mjs   # 期望 validate: PASS
+
+# 3. 初始化本地办公室与共享账本目录（幂等）
 node scripts/init-layout.mjs --root "D:\vibemission" --products zcode
 
-# 意图 → 项目 → 执行目录（派工前必跑）
-node scripts/project-index.mjs --resolve "分享页字号太小"
-
-# 跑测试（core 25 项）
-node --test core/test/*.test.mjs
-
-# 起本地看板
-node board/server.mjs        # http://127.0.0.1:3210
-
-# 校验插件清单
-node scripts/validate-plugin.mjs   # 期望 validate: PASS
+# 4. 启动本地看板
+node board/server.mjs              # http://127.0.0.1:3210
 ```
 
-### 云端 hosted 看板（近实时）
-
-线上站点自己保存一份 board JSON，本机推送器把 SQLite 最新数据推上去，页面轮询刷新——部署一次长期可用，不必数据一变就重发快照。静态快照模式继续可用。
-
-默认「按需推送」：看板顶部点「刷新」→ 云端唤醒本机推送器 → 立刻推一次；空闲时不再每 30 秒整包推送，另有 30 分钟兜底。
-
-```bash
-export BOARD_SITE_URL=https://<hosted-site> BOARD_TOKEN=<token>
-node board/publish.mjs             # 单次推送
-node board/publish.mjs --demand    # 常驻：等「刷新」触发，30 分钟兜底（推荐）
-node board/publish.mjs --watch 30  # 旧做法：每 30 秒推送
-```
-
-部署步骤、环境变量、安全边界与回退方式见 [docs/hosted-board.md](docs/hosted-board.md)。
-
-**在 ZCode 里安装**：插件市场 → 添加本地目录 → 选仓库根的 `adapters/zcode`。
+### 各宿主快速接入
+- **ZCode（Tier 2）**：插件市场 → 添加本地目录 → 选择仓库中的 `adapters/zcode`。
+- **Codex / Claude Code / Gemini CLI（Tier 1 ACP）**：见 [adapters/acp/README.md](adapters/acp/README.md)，直接用 `createAcpAdapter('codex')` / `'claude-code'` / `'gemini-cli'` 或传入自定义命令。
+- **WorkBuddy（Tier 0）**：运行 `node adapters/workbuddy/taskpier/install.mjs --apply`（先不带参数可 dry-run 预览），重启 WorkBuddy 即可。
+- **云端近实时看板（可选）**：支持按需唤醒推送（`node board/publish.mjs --demand`），详见 [docs/hosted-board.md](docs/hosted-board.md)。
 
 ---
 
-## 十、文档
+## 九、文档索引
 
 | 文档 | 内容 |
 |---|---|
-| [v0.5 续聊与度量](docs/continuity-metrics.md) | 原会话续接、消息去重、真实回执与送达统计 |
-| [Mission 生命周期与任务卡](docs/mission-lifecycle.md) | 三层模型、六阶段准入、任务卡字段、验收标准写法、立项流水线与统一汇报 |
-| [设计理念（内部实现版）](docs/design-philosophy.md) | 内部实现依据：角色模型、窗口≠任务、逐条归属、入口不执行高延迟任务、原则与反模式、代码落点 |
-| [安装与初始化](docs/install.md) | 目录规范、脚手架、插件安装、账本路径、自检清单——AI 引导用户安装照这份做 |
-| [目录、任务与记忆边界](docs/workspace-and-memory.md) | 办公室/执行目录/代码仓的分工；多产品共用账本与目录的规则 |
-| [适配器契约](docs/adapters.md) | Tier 0/1/2 能力阶梯、端口定义、新宿主接入六步 |
-| [云端 hosted 看板](docs/hosted-board.md) | 云端站点自存 board JSON + 本机推送器的近实时看板：部署、环境变量、安全边界、回退 |
-| [adapter-acp](docs/adapter-acp.md) | 通用派工插头的设计理念：只翻译不做业务、能力声明与降级 |
-| [看门狗值守机制](docs/watchdog.md) | 系统盯着系统：会话停摆 / PR 返修要求 / CI 挂的定时巡检、三不变式、值守会话模板 |
-| [办公室场景图](docs/design/office-scene.html) | 一图：人 → 负责人 → 办公室 → 任务会话（可直接用浏览器打开） |
-| [同类项目调研](docs/research/2026-11-24-prior-art.md) | AgentRQ / Vibe Kanban / Backlog.md 等 10 个项目对比 |
-| [可复用实现清单](docs/research/2026-11-24-reuse-map.md) | 哪些开源件可直接用、许可证红线 |
-| [架构](docs/architecture.md) · [状态模型](docs/status-model.md) · [决策日志](docs/decisions.md) | 分层、8 态生命周期、关键取舍 |
+| [CHANGELOG.md](CHANGELOG.md) | 各版本更新记录（当前最新：`v0.7.0`） |
+| [CONTRIBUTING.md](CONTRIBUTING.md) | 分支规范、本地验证清单、WAL 账本安全备份规则与 SemVer 发版流程 |
+| [Mission 生命周期与任务卡](docs/mission-lifecycle.md) | 三层模型、六阶段准入、参谋对齐流程、验收标准写法与五段式汇报 |
+| [适配器契约](docs/adapters.md) · [adapter-acp](docs/adapter-acp.md) | Tier 0/1/2 能力阶梯、Ports & Adapters 端口定义与通用 ACP 设计 |
+| [设计理念](docs/design-philosophy.md) · [架构](docs/architecture.md) · [状态模型](docs/status-model.md) | 角色边界、会话隔离、状态机与关键设计取舍（[决策日志](docs/decisions.md)） |
+| [v0.5 续聊与度量](docs/continuity-metrics.md) · [看门狗值守](docs/watchdog.md) | 原会话续接、去重送达统计、会话停摆与 PR/CI 定时巡检 |
+| [安装与初始化](docs/install.md) · [目录与记忆边界](docs/workspace-and-memory.md) | 完整安装自检清单、多产品账本与目录隔离规范 |
+| [同类项目调研](docs/research/2026-11-24-prior-art.md) · [可复用清单](docs/research/2026-11-24-reuse-map.md) | AgentRQ / Vibe Kanban / Backlog.md 等 10 个同类项目对比 |
 
 ---
 
-## 十一、许可
+## 十、许可
 
 [MIT](LICENSE) © StarDust AI Labs
 
-> 项目处于 v1.0 开发期，接口和数据结构仍可能变动。欢迎提 issue 讨论定位与实现。
+> 欢迎通过 Issue 或 PR 参与讨论与共建。
