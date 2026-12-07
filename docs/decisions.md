@@ -28,5 +28,6 @@
 
 | D21 | 2026-11-27 | **入向消息聚合收敛器立项**：连发消息先收敛（静默窗口 + 规则路由 + 一次意图抽取）再建任务，替代逐条即时推理 | 用户提出：飞书连发消息堆积、逐条推理割裂上下文、改主意作废早期推理；总体设计 [docs/ingress-aggregation.md](ingress-aggregation.md)（v0 待评审），关联任务 #38 | 🔄（设计评审中） |
 | D22 | 2026-11-27 | **任务会话配置策略**：AI 自主为默认（模型/思考强度/skills 白名单内）；重要/大型任务或用户主动要求时由用户决定（创建前一次配置确认）；skills 白名单外一律 `waiting_decision` 问一次 | 用户拍板（#38 讨论）；产品主张"人只下达意图、拍板"，事中逐项问配置 = 注意力税；机制见 [docs/ingress-aggregation.md](ingress-aggregation.md) §4 | ✅ |
+| D23 | 2026-12-07 | **「跨宿主」含义一次写死**：① **账本共享**——所有产品读写同一份 `shared/ledger/tasks.sqlite`；② **入口与派工按宿主分开**——每个宿主一位接口人，只给自己产品的 Worker 派工，不代管；③ **不做汇总屏**——看板可按产品筛选，但不做「所有宿主任务汇总到一块屏」的运维面板。supersedes：D2 的「不做跨宿主汇总」措辞、`architecture.md` §1 非目标第 1 条与 §2 末句范围口径、`docs/adapters.md` §0 末句、`adapters/workbuddy/taskpier/README.md` 「互不相干」段、`docs/research/2026-11-24-prior-art.md` 的「跨宿主」护城河表述（仅统一口径，不改研究结论） | 文档长期自相矛盾：README 主张 4 / design-philosophy §0 / install §7 说共用账本，D2 / architecture §1§2 / adapters §0 / workbuddy README 说不做跨宿主汇总。2026-12-07 实测本机接线只有一份库 `D:\vibemission\shared\ledger\tasks.sqlite`，且只有 ZCode 指向它；WorkBuddy 安装器 `install.mjs:84` 仍默认建独立库，装即分叉。故把「共享账本」升为明确决策并把旧表述统一标 superseded，避免每改一次定位重吵一遍 | ✅（安装器默认值待改，follow-up） |
 
 待定项随探针回填结论后移入"已定"。
