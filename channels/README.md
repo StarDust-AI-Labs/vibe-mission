@@ -1,25 +1,43 @@
-# channels/ — TaskPier 告警通道
+# channels/ — 通道无关的人机交互层（入向 + 回复 + 告警）
 
-出向告警的宿主无关实现（与 HostAdapter 正交，见 docs/adapters.md §5）。
+与 `HostAdapter`（向下接执行宿主）对称，`channels/` 是 VibeMission **向上接人机聊天软件**的通用通道层：飞书、微信、企业微信、Telegram、Slack、本地看板均通过薄适配器实现 `ChannelAdapter`（定义见 `core/types/ports.d.ts`），共享同一套通道无关入向管线。
 
-## feishu（已实现）
+## 架构分层
 
-`feishu/notify.mjs`：扫描任务库中三个告警态（`waiting_decision` / `blocked` / `review`），经 lark-cli（bot 身份）推送。
-
-```bash
-# 实发（默认收件人可用 TASKPIER_FEISHU_TO 环境变量）
-node channels/feishu/notify.mjs --user-id ou_xxx
-
-# 其他
---dry-run            # 走 lark-cli 但不实际投递
---print              # 只渲染消息不调 lark-cli（测试用）
---window-min 10      # 幂等去重窗口（分钟），--force 越过
+```
+[飞书 / 微信 / 企微 / Telegram / Slack / 看板]   ← 薄适配器（只做协议翻译）
+                    ↓ InboundEnvelope
+         channels/ingress/pipeline.mjs          ← 通道无关核心（100% 复用）
+           1. burst-aggregator.mjs（按 channel:conversation:sender 分桶，静默窗口收敛 + 后说覆盖先说）
+           2. router.mjs（L0 无状态规则路由）
+           3. core/src/entry.mjs（幂等去重 + 15 分钟上下文续接 + 账本落库）
+           4. degradeReplyForChannel（按 ChannelCapabilities 自动降级纯文本/卡片/引用）
+                    ↓ DispatchSpec
+           [ACP / ZCode / WorkBuddy]            ← HostAdapter（向下派工）
 ```
 
-- **幂等**：发送成功后写 `alert_sent` 事件；窗口内同任务不重复推
-- **调用方式**：优先 `node <npm全局>/node_modules/@larksuite/cli/scripts/run.js` 直调（无 shell，消息含换行/空格安全），回退 PATH 上的 `lark-cli`
-- **触发方式（v1）**：owner skill 在 `task_update` 返回 `transition.alert=true` 后调用；也可手动/定时跑
+## 内置通道适配器
 
-## 计划
+### 1. `webhook/adapter.mjs`（通用 HTTP / Webhook 桥接，零依赖）
 
-- slack / telegram：同一 `collect()` 逻辑复用，仅换 send 实现
+内置 `wechat`、`wecom`、`telegram`、`slack`、`feishu`、`webhook` 能力预设。任何微信机器人桥接（Wechaty / Gewechat / 企微回调）或自定义 IM 只需向 `POST /ingress` 推送标准 JSON 信封即可接入；针对微信等无卡片、不可原地编辑消息的通道，`pipeline.mjs` 自动降级为纯文本自然语言回复。
+
+### 2. `feishu/adapter.mjs` & `feishu/notify.mjs`（飞书通道）
+
+- `feishu/adapter.mjs`：实现 `ChannelAdapter`，将 `im.message.receive_v1` 事件翻译为标准 `InboundEnvelope`（剥离 `@_user_N` 占位、提取 JSON 文本与 `parent_id` 引用锚点），出向复用到 `lark-cli`。
+- `feishu/notify.mjs`：扫描任务库中三个告警态（`waiting_decision` / `blocked` / `review`），经 `lark-cli`（bot 身份）幂等推送。
+
+```bash
+# 实发三态告警（默认收件人可用 TASKPIER_FEISHU_TO 环境变量）
+node channels/feishu/notify.mjs --user-id ou_xxx
+```
+
+## 最小可行度量（MVM）
+
+```bash
+# 运行多通道（微信 + 飞书）入向仿真与 4 项 MVM 校验
+npm run eval:ingress
+
+# 审计真实任务库（只读）
+node scripts/eval-ingress.mjs --db /path/to/tasks.sqlite
+```
