@@ -42,6 +42,6 @@ core server——**不复制 core**，升级 = `git pull`）；部署库落在 `
 
 ## 部署边界（重申架构立场）
 
-**一个部署管一个宿主**：入口与派工只覆盖本宿主，不做汇总屏。
+**一个部署管一个宿主入口**：入口与派工只覆盖本宿主；同一部署内多产品共用同一份账本，跨部署不汇总（D23）。
 
-> **口径更新（D23，2026-12-07）**：账本跨产品共用同一份 `shared/ledger/tasks.sqlite`，「与 zcode 部署的库互不相干」不再是目标形态。当前 `install.mjs:84` 仍默认落在本目录 `.taskpier/tasks.sqlite`——这是**待改的默认值**（follow-up），安装时多产品共用请显式把 `TASKPIER_DB_PATH` 指到共享层。
+> **口径更新（D23，2026-12-07）**：「与 zcode 部署的库互不相干」不再是目标形态——同一部署 root 内应与其它产品共用 `shared/ledger/tasks.sqlite`。当前 `install.mjs:84` 仍默认落在本目录 `.taskpier/tasks.sqlite`，属**待改的默认值**（follow-up：默认共享、独立需显式 `--isolated` 并自报身份）。在此之前，多产品共用请在安装时把 `TASKPIER_DB_PATH` 显式指到共享层。
