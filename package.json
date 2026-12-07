@@ -9,7 +9,9 @@
   },
   "scripts": {
     "test": "node --test \"core/test/*.test.mjs\"",
-    "eval:continuity": "node scripts/eval-continuity.mjs"
+    "test:all": "node --test \"core/test/*.test.mjs\" \"board/test/*.test.mjs\" \"channels/test/*.test.mjs\" \"adapters/acp/test/*.test.mjs\" \"adapters/workbuddy/taskpier/test/*.test.mjs\" \"scripts/project-index.test.mjs\" \"scripts/test/*.test.mjs\"",
+    "eval:continuity": "node scripts/eval-continuity.mjs",
+    "eval:ingress": "node scripts/eval-ingress.mjs"
   },
   "repository": {
     "type": "git",
@@ -23,6 +25,7 @@
     "zcode",
     "claude-code",
     "feishu",
-    "lark"
+    "lark",
+    "wechat"
   ]
 }
