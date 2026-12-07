@@ -30,6 +30,10 @@ Put bluntly: **a single task is bounded by model capability; parallel tasks are 
 
 ## 2. Positioning & Core Principles
 
+VibeMission implements the **Router layer of a Super Agent architecture**. A complete Super Agent is Router (understands intent, dispatches work) + Worker (independent execution) + harness (runtime); we rebuild neither the harness nor the Worker — both come from the host product (ZCode / Codex / Claude Code / Gemini CLI / WorkBuddy). What we add is what hosts do not give you: **a task ledger that spans hosts, dispatch and acceptance discipline, and proactive alerts that fire only when they should**.
+
+The four established products (Grok Bot / Codex Dot / Claude Projects / Cursor Projects) build the whole stack inside their own product, so they get a single entry point, a single Worker pool and a single memory for free. We are shaped differently: **one ledger, one interface agent per host** — each host has its own interface agent managing its own Workers, all sharing the same ledger, so switching products never loses the thread. In one line: **we don't rebuild the harness, we install the Router's brain and ledger.**
+
 ```
 Before:                          After:
 

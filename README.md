@@ -30,6 +30,10 @@ VibeMission 是一个**零第三方依赖、纯本地运行、轻量高性能**�
 
 ## 二、它是什么（定位与六条主张）
 
+VibeMission 是 **Super Agent 架构中 Router 层的实现**。完整架构由 Router（理解意图、派发任务）、Worker（独立执行）与运行环境（harness）组成；我们不重造 harness、也不自建 Worker——Worker 与运行环境由宿主产品（ZCode / Codex / Claude Code / Gemini CLI / WorkBuddy）提供。我们补的是宿主不给的三样：**跨宿主的任务账本、派工与验收纪律、只在该打扰时才打扰的主动告警**。
+
+已知成型的四款（Grok Bot / Codex Dot / Claude Projects / Cursor Projects）都是各家在自己产品内做整套，天然拥有唯一入口、唯一 Worker 池、唯一记忆。我们的形态不同：**账本唯一，入口按宿主分开**——每个宿主一位接口人，各管自己的 Worker，共用同一份账本，换产品不换脑子。一句话：**不重造 harness，只装 Router 的大脑与账本。**
+
 ```
 先看问题：                      再看它：
 
